@@ -47,10 +47,15 @@ export default function ProfilePage() {
     setProfileMsg("");
     try {
       const dataUrl = await compressAvatarFile(file);
+      setProfileMsg("Telegram tasdig'i kutilmoqda...");
       const res = await updateCurrentUser({ avatar: dataUrl });
       if (res.success) setProfileMsg(t.profile.savedMsg);
-      else setProfileErr(res.message);
+      else {
+        setProfileMsg("");
+        setProfileErr(res.message);
+      }
     } catch (err) {
+      setProfileMsg("");
       setProfileErr(err.message);
     } finally {
       e.target.value = "";
@@ -58,8 +63,14 @@ export default function ProfilePage() {
   };
 
   const handleRemoveAvatar = async () => {
+    setProfileErr("");
+    setProfileMsg("Telegram tasdig'i kutilmoqda...");
     const res = await updateCurrentUser({ avatar: "" });
     if (res.success) setProfileMsg(t.profile.savedMsg);
+    else {
+      setProfileMsg("");
+      setProfileErr(res.message);
+    }
   };
 
   const handleSaveProfile = async (e) => {
@@ -70,8 +81,12 @@ export default function ProfilePage() {
       setProfileErr("Phone format: +998XXXXXXXXX");
       return;
     }
+    setProfileMsg("Telegram tasdig'i kutilmoqda...");
     const res = await updateCurrentUser(form);
-    if (!res.success) setProfileErr(res.message);
+    if (!res.success) {
+      setProfileMsg("");
+      setProfileErr(res.message);
+    }
     else setProfileMsg(t.profile.savedMsg);
   };
 
@@ -87,11 +102,13 @@ export default function ProfilePage() {
       setPassErr("Passwords do not match.");
       return;
     }
+    setPassMsg("Telegram tasdig'i kutilmoqda...");
     const res = await updateCurrentUser({
       currentPassword: passForm.currentPassword,
       password: passForm.newPassword,
     });
     if (!res.success) {
+      setPassMsg("");
       setPassErr(res.message);
       return;
     }
@@ -99,9 +116,17 @@ export default function ProfilePage() {
     setPassForm({ currentPassword: "", newPassword: "", confirmNewPassword: "" });
   };
 
-  const handleCancelAppointment = (id) => {
-    const updated = clinicApi.updateAppointmentStatus(id, "cancelled", user.username);
-    setAppointments(updated.filter((a) => a.userId === user._id));
+  const handleCancelAppointment = async (id) => {
+    setProfileErr("");
+    setProfileMsg("Telegram tasdig'i kutilmoqda...");
+    const result = await clinicApi.updateAppointmentStatus(id, "cancelled", user.username);
+    if (!result.success) {
+      setProfileMsg("");
+      setProfileErr(result.message);
+      return;
+    }
+    setProfileMsg("");
+    setAppointments(result.appointments.filter((a) => a.userId === user._id));
   };
 
   const handleSignOut = async () => {

@@ -69,6 +69,7 @@ export default function SuperAdminPage() {
       setNotice(t.auth.passwordRule);
       return;
     }
+    setNotice("Telegram tasdig'i kutilmoqda...");
     const res = await clinicApi.postRegister(newUser);
     setNotice(res.message);
     if (res.success) {
@@ -82,7 +83,13 @@ export default function SuperAdminPage() {
       setNotice(t.admin.selfGuard);
       return;
     }
-    await clinicApi.updateUser(target._id, { role: nextRole }, activeUser?.username);
+    setNotice("Telegram tasdig'i kutilmoqda...");
+    const result = await clinicApi.updateUser(target._id, { role: nextRole }, activeUser?.username);
+    if (!result.success) {
+      setNotice(result.message);
+      return;
+    }
+    setNotice("");
     await reloadAdminData();
   };
 
@@ -91,7 +98,13 @@ export default function SuperAdminPage() {
       setNotice(t.admin.selfGuard);
       return;
     }
-    await clinicApi.updateUser(target._id, { isBlocked: !target.isBlocked }, activeUser?.username);
+    setNotice("Telegram tasdig'i kutilmoqda...");
+    const result = await clinicApi.updateUser(target._id, { isBlocked: !target.isBlocked }, activeUser?.username);
+    if (!result.success) {
+      setNotice(result.message);
+      return;
+    }
+    setNotice("");
     await reloadAdminData();
   };
 
@@ -100,19 +113,32 @@ export default function SuperAdminPage() {
       setNotice(t.admin.selfGuard);
       return;
     }
-    await clinicApi.deleteUserById(target._id, activeUser?._id, activeUser?.username);
+    setNotice("Telegram tasdig'i kutilmoqda...");
+    const result = await clinicApi.deleteUserById(target._id, activeUser?._id, activeUser?.username);
+    if (!result.success) {
+      setNotice(result.message);
+      return;
+    }
+    setNotice("");
     await reloadAdminData();
   };
 
   const handleAptStatus = async (aptId, status) => {
-    clinicApi.updateAppointmentStatus(aptId, status, activeUser?.username);
+    setNotice("Telegram tasdig'i kutilmoqda...");
+    const result = await clinicApi.updateAppointmentStatus(aptId, status, activeUser?.username);
+    if (!result.success) {
+      setNotice(result.message);
+      return;
+    }
+    setNotice("");
     await reloadAdminData();
   };
 
   const handleAddService = async (e) => {
     e.preventDefault();
     if (!newService.titleUz.trim()) return;
-    clinicApi.saveService(
+    setNotice("Telegram tasdig'i kutilmoqda...");
+    const result = await clinicApi.saveService(
       {
         category: newService.category,
         price: Number(newService.price) || 200000,
@@ -131,12 +157,23 @@ export default function SuperAdminPage() {
       },
       activeUser?.username
     );
+    if (!result.success) {
+      setNotice(result.message);
+      return;
+    }
+    setNotice("");
     setNewService({ titleUz: "", titleRu: "", titleEn: "", category: "therapy", price: 350000, durationMin: 40 });
     await reloadAdminData();
   };
 
   const handleDeleteService = async (id) => {
-    clinicApi.deleteService(id, activeUser?.username);
+    setNotice("Telegram tasdig'i kutilmoqda...");
+    const result = await clinicApi.deleteService(id, activeUser?.username);
+    if (!result.success) {
+      setNotice(result.message);
+      return;
+    }
+    setNotice("");
     await reloadAdminData();
   };
 

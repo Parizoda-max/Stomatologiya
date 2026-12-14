@@ -96,8 +96,10 @@ export default function LoginPage({ initialTab = "login" }) {
       return;
     }
 
+    setInfo("Telegram tasdig'i kutilmoqda...");
     const res = await register(regForm);
     if (!res.success) {
+      setInfo("");
       setError(res.message);
       return;
     }
@@ -122,12 +124,14 @@ export default function LoginPage({ initialTab = "login" }) {
       setError(t.auth.passwordRule);
       return;
     }
+    setInfo("Telegram tasdig'i kutilmoqda...");
     const res = await clinicApi.resetPasswordDemo({
       username: resetForm.username,
       code: resetForm.code,
       newPassword: resetForm.newPassword,
     });
     if (!res.success) {
+      setInfo("");
       setError(res.message);
       return;
     }

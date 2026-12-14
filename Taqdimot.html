@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Smile Network Clinic raqamli stomatologiya platformasi haqida taqdimot">
+  <title>Smile Network Clinic — loyiha taqdimoti</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #071321;
+      --panel: #101f31;
+      --panel-light: #172a40;
+      --ink: #f3f7fc;
+      --muted: #a9bacd;
+      --blue: #70b7ff;
+      --mint: #72e0c2;
+      --line: rgba(190, 216, 240, .17);
+      --gold: #ffd27b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 12% 15%, rgba(39, 105, 164, .22), transparent 34%),
+        radial-gradient(ellipse at 90% 85%, rgba(34, 157, 139, .14), transparent 30%),
+        var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+
+    button { font: inherit; }
+
+    .stage {
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      margin: auto;
+      position: absolute;
+      inset: 0;
+    }
+
+    .deck {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+      background:
+        linear-gradient(135deg, rgba(20, 42, 63, .97), rgba(7, 19, 33, .98));
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      box-shadow: 0 28px 90px rgba(0, 0, 0, .35);
+    }
+
+    .slide {
+      display: none;
+      position: absolute;
+      inset: 0;
+      padding: 6.5% 7.3%;
+      grid-template-rows: auto 1fr auto;
+      gap: 5%;
+      background:
+        radial-gradient(ellipse at 100% 0%, rgba(77, 149, 220, .10), transparent 35%);
+    }
+
+    .slide.active { display: grid; }
+
+    .slide-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: clamp(11px, 1.15vw, 15px);
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 28px;
+      height: 28px;
+      place-items: center;
+      border: 1px solid rgba(112, 183, 255, .45);
+      border-radius: 9px;
+      color: var(--blue);
+      font-size: 15px;
+      letter-spacing: 0;
+    }
+
+    .slide-number {
+      color: #7890a9;
+      font-size: clamp(11px, 1vw, 14px);
+      letter-spacing: .12em;
+    }
+
+    .slide-body {
+      align-self: center;
+      min-height: 0;
+    }
+
+    .eyebrow {
+      margin: 0 0 14px;
+      color: var(--mint);
+      font-size: clamp(11px, 1.1vw, 15px);
+      font-weight: 800;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+    }
+
+    h1, h2, h3, p { margin-top: 0; }
+
+    h1 {
+      max-width: 860px;
+      margin-bottom: 20px;
+      font-size: clamp(38px, 6.1vw, 78px);
+      line-height: 1.03;
+      letter-spacing: -.045em;
+    }
+
+    h2 {
+      max-width: 900px;
+      margin-bottom: 26px;
+      font-size: clamp(29px, 4vw, 51px);
+      line-height: 1.08;
+      letter-spacing: -.035em;
+    }
+
+    h3 {
+      margin-bottom: 10px;
+      font-size: clamp(16px, 1.65vw, 22px);
+      line-height: 1.2;
+    }
+
+    p, li {
+      color: var(--muted);
+      font-size: clamp(14px, 1.5vw, 19px);
+      line-height: 1.5;
+    }
+
+    .lead {
+      max-width: 730px;
+      margin-bottom: 28px;
+      font-size: clamp(17px, 2vw, 25px);
+      line-height: 1.45;
+    }
+
+    .title-slide {
+      align-content: center;
+      position: relative;
+    }
+
+    .title-slide::after {
+      content: "";
+      position: absolute;
+      width: 33vw;
+      height: 33vw;
+      max-width: 420px;
+      max-height: 420px;
+      right: -3%;
+      top: 5%;
+      border: 1px solid rgba(112, 183, 255, .22);
+      border-radius: 50%;
+      box-shadow: 0 0 0 38px rgba(112, 183, 255, .035), 0 0 0 78px rgba(112, 183, 255, .025);
+      pointer-events: none;
+    }
+
+    .title-slide h1 span { color: var(--blue); }
+
+    .title-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 36px;
+    }
+
+    .pill {
+      padding: 9px 14px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: #d7e6f4;
+      font-size: clamp(11px, 1vw, 14px);
+    }
+
+    .grid-2, .grid-3, .grid-4 {
+      display: grid;
+      gap: 16px;
+    }
+
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+    .card {
+      min-width: 0;
+      padding: clamp(16px, 2vw, 25px);
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: linear-gradient(145deg, rgba(25, 45, 67, .92), rgba(14, 29, 46, .92));
+    }
+
+    .card p { margin-bottom: 0; font-size: clamp(13px, 1.25vw, 16px); }
+
+    .icon {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      margin-bottom: 18px;
+      place-items: center;
+      border-radius: 13px;
+      background: rgba(112, 183, 255, .12);
+      color: var(--blue);
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .accent-card {
+      border-color: rgba(114, 224, 194, .35);
+      background: linear-gradient(145deg, rgba(25, 73, 73, .55), rgba(14, 35, 49, .92));
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .step {
+      padding: 19px 17px;
+      border-top: 2px solid rgba(112, 183, 255, .65);
+      border-radius: 4px 4px 14px 14px;
+      background: rgba(19, 40, 60, .75);
+    }
+
+    .step b {
+      display: block;
+      margin-bottom: 16px;
+      color: var(--mint);
+      font-size: 13px;
+      letter-spacing: .12em;
+    }
+
+    .step p { margin: 0; font-size: clamp(13px, 1.25vw, 16px); }
+
+    .stack {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 17px;
+    }
+
+    .stack-block {
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(18, 38, 57, .8);
+    }
+
+    .stack-block strong {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--blue);
+      font-size: clamp(15px, 1.5vw, 20px);
+    }
+
+    .stack-block span { color: var(--muted); font-size: clamp(12px, 1.1vw, 15px); }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      align-items: center;
+    }
+
+    .flow-item {
+      min-height: 115px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(18, 38, 57, .8);
+      text-align: center;
+    }
+
+    .flow-item strong { margin-bottom: 8px; color: var(--ink); font-size: clamp(13px, 1.25vw, 16px); }
+    .flow-item span { color: var(--muted); font-size: clamp(11px, 1vw, 14px); line-height: 1.4; }
+    .flow-arrow { color: var(--mint); text-align: center; font-size: 20px; }
+
+    .note {
+      padding: 17px 20px;
+      border-left: 3px solid var(--gold);
+      border-radius: 0 12px 12px 0;
+      background: rgba(255, 210, 123, .08);
+    }
+
+    .note p { margin: 0; font-size: clamp(12px, 1.2vw, 15px); }
+
+    .roadmap {
+      display: grid;
+      gap: 12px;
+      max-width: 850px;
+    }
+
+    .roadmap-item {
+      display: grid;
+      grid-template-columns: 40px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .roadmap-item b {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      border: 1px solid rgba(114, 224, 194, .42);
+      border-radius: 50%;
+      color: var(--mint);
+      font-size: 14px;
+    }
+
+    .roadmap-item p { margin: 3px 0 0; font-size: clamp(14px, 1.35vw, 18px); }
+
+    .slide-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      color: #71879e;
+      font-size: clamp(10px, .9vw, 12px);
+    }
+
+    .controls {
+      position: fixed;
+      z-index: 5;
+      right: 22px;
+      bottom: 17px;
+      left: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .controls button, .counter {
+      pointer-events: auto;
+      padding: 9px 13px;
+      border: 1px solid rgba(202, 223, 242, .23);
+      border-radius: 10px;
+      background: rgba(8, 21, 35, .9);
+      color: var(--ink);
+      font-size: 13px;
+    }
+
+    .controls button { cursor: pointer; }
+    .controls button:hover { border-color: var(--blue); }
+    .counter { color: var(--muted); }
+
+    .progress {
+      position: fixed;
+      z-index: 6;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 3px;
+      background: rgba(255, 255, 255, .08);
+    }
+
+    .progress span {
+      display: block;
+      width: 11.11%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--blue), var(--mint));
+      transition: width .25s ease;
+    }
+
+    @media (max-width: 700px) {
+      .deck { border-radius: 0; }
+      .slide { padding: 7% 6%; gap: 3%; }
+      .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+      .card { padding: 12px; }
+      .icon { width: 30px; height: 30px; margin-bottom: 9px; }
+      .steps { gap: 7px; }
+      .step { padding: 11px 9px; }
+      .flow { gap: 5px; }
+      .flow-item { min-height: 95px; padding: 9px; }
+      .controls { bottom: 10px; }
+    }
+
+    @media print {
+      @page { size: 13.333in 7.5in; margin: 0; }
+      body { overflow: visible; background: white; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .stage { position: static; width: 100%; height: auto; }
+      .deck { width: 100%; height: auto; overflow: visible; border: 0; border-radius: 0; box-shadow: none; }
+      .slide, .slide.active {
+        display: grid !important;
+        position: relative;
+        width: 100%;
+        height: 7.5in;
+        padding: .48in .72in;
+        break-after: page;
+        page-break-after: always;
+      }
+      .slide:last-child { break-after: auto; page-break-after: auto; }
+      .controls, .progress { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <div class="deck" aria-live="polite">
+      <section class="slide active" aria-label="1-slayd: titul">
+        <header class="slide-header">
+          <div class="brand"><span class="brand-mark">+</span> Smile Network Clinic</div>
+          <span class="slide-number">01 / 09</span>
+        </header>
+        <div class="slide-body title-slide">
+          <p class="eyebrow">Raqamli stomatologiya</p>
+          <h1>Smile Network<br><span>Clinic</span></h1>
+          <p class="lead">Klinika xizmatlari va bemorlar bilan ishlash uchun yagona raqamli platforma</p>
+          <div class="title-meta">
+            <span class="pill">Loyiha taqdimoti</span>
+            <span class="pill">Taqdimotchi: __________________</span>
+          </div>
+        </div>
+        <footer class="slide-footer"><span>Stomatologiya klinikasi uchun veb-platforma</span><span>2026</span></footer>
+      </section>
+
+      <section class="slide" aria-label="2-slayd: muammo">
+        <header class="slide-header">
+          <div class="brand"><span class="brand-mark">+</span> Smile Network Clinic</div>
+          <span class="slide-number">02 / 09</span>
+        </header>
+        <div class="slide-body">
+          <p class="eyebrow">Loyiha g‘oyasi</p>
+          <h2>Bemor uchun xizmatga yetib borish oson bo‘lishi kerak</h2>
+          <div class="grid-3">
+            <article class="card">
+              <div class="icon">01</div>
+              <h3>Ma’lumot tarqoq</h3>
+              <p>Filial, xizmat va shifokor haqidagi ma’lumotni topish ko‘p vaqt olishi mumkin.</p>
+            </article>
+            <article class="card">
+              <div class="icon">02</div>
+              <h3>Yozilish noqulay</h3>
+              <p>Bemor mos xizmat, shifokor va bo‘sh vaqtni bir joyda ko‘rishni xohlaydi.</p>
+            </article>
+            <article class="card">
+              <div class="icon">03</div>
+              <h3>Boshqaruv muhim</h3>
+              <p>So‘rovlarni nazorat qilish va mas’ul xodim tasdig‘ini olish zarur.</p>
+            </article>
+          </div>
+        </div>
+        <footer class="slide-footer"><span>Maqsad — bemor yo‘lini soddalashtirish</span><span>02</span></footer>
+      </section>
+
+      <section class="slide" aria-label="3-slayd: yechim">
+        <header class="slide-header">
+          <div class="brand"><span class="brand-mark">+</span> Smile Network Clinic</div>
+          <span class="slide-number">03 / 09</span>
+        </header>
+        <div class="slide-body">
+          <p class="eyebrow">Taklif qilinayotgan yechim</p>
+          <h2>Klinika xizmatlari — bitta qulay interfeysda</h2>
+          <div class="grid-4">
+            <article class="card">
+              <div class="icon">⌂</div>
+              <h3>Filiallar</h3>
+              <p>Kerakli filialni tanlash va filial bo‘yicha xizmatlarni ko‘rish.</p>
+            </article>
+            <article class="card">
+              <div class="icon">✚</div>
+              <h3>Xizmatlar</h3>
+              <p>Kategoriyalar, narxlar, davomiylik va tish xaritasi bilan tanishish.</p>
+            </article>
+            <article class="card">
+              <div class="icon">Dr</div>
+              <h3>Shifokorlar</h3>
+              <p>Mutaxassislarni qidirish, filtrlash va ish vaqtlarini ko‘rish.</p>
+            </article>
+            <article class="card">
+              <div class="icon">✓</div>
+              <h3>Qabul</h3>
+              <p>Bemor ma’lumotlarini kiritib, onlayn yozilish so‘rovini yuborish.</p>
+            </article>
+          </div>
+        </div>
+        <footer class="slide-footer"><span>Web: xizmatlar, shifokorlar, profil va boshqaruv</span><span>03</span></footer>
+      </section>
+
+      <section class="slide" aria-label="4-slayd: bemor yo‘li">
+        <header class="slide-header">
+          <div class="brand"><span class="brand-mark">+</span> Smile Network Clinic</div>
+          <span class="slide-number">04 / 09</span>
+        </header>
+        <div class="slide-body">
+          <p class="eyebrow">Foydalanuvchi tajribasi</p>
+          <h2>Bemor qanday qabulga yoziladi?</h2>
+          <div class="steps">
+            <article class="step"><b>01 — TANLASH</b><h3>Filial va xizmat</h3><p>Kerakli yo‘nalishni tanlaydi.</p></article>
+            <article class="step"><b>02 — REJA</b><h3>Shifokor va vaqt</h3><p>Mos mutaxassis va bo‘sh vaqtni belgilaydi.</p></article>
+            <article class="step"><b>03 — MA’LUMOT</b><h3>Aloqa ma’lumotlari</h3><p>Ism va telefon raqamini kiritadi.</p></article>
+            <article class="step"><b>04 — TASDIQ</b><h3>So‘rov yuboriladi</h3><p>Tasdiqlash jarayoni yakunlanishini kutadi.</p></article>
+          </div>
+        </div>
+        <footer class="slide-footer"><span>Qabul formasi bosqichma-bosqich ishlaydi</span><span>04</span></footer>
+      </section>
+
+      <section class="slide" aria-label="5-slayd: imkoniyatlar">
+        <header class="slide-header">
+          <div class="brand"><span class="brand-mark">+</span> Smile Network Clinic</div>
+          <span class="slide-number">05 / 09</span>
+        </header>
+        <div class="slide-body">
+          <p class="eyebrow">Asosiy imkoniyatlar</p>
+          <h2>Klinika va bemor ehtiyojiga mos funksiyalar</h2>
+          <div class="grid-2">
+            <article class="card accent-card">
+              <h3>Qabulga yozilish</h3>
+              <p>Filial, xizmat, shifokor, sana, vaqt va bemor izohini qabul formasida tanlash.</p>
+            </article>
+            <article class="card">
+              <h3>Stomatologik tish xaritasi</h3>
+              <p>FDI raqamlash tizimidagi tishni tanlab, xizmatni belgilash.</p>
+            </article>
+            <article class="card">
+              <h3>Qidiruv va filtrlash</h3>
+              <p>Shifokorlarni ism yoki mutaxassisligi bo‘yicha, xizmatlarni filial va kategoriya bo‘yicha saralash.</p>
+            </article>
+            <article class="card">
+              <h3>Profil va boshqaruv</h3>
+              <p>Kirish, ro‘yxatdan o‘tish, profil sahifasi va super-admin bo‘limi.</p>
+            </article>
+          </div>
+        </div>
+        <footer class="slide-footer"><span>Interfeysda o‘zbek, rus va ingliz tillari mavjud</span><span>05</span></footer>
+      </section>
+
+      <section class="slide" aria-label="6-slayd: texnologiyalar">
+        <header class="slide-header">
+          <div class="brand"><span class="brand-mark">+</span> Smile Network Clinic</div>
+          <span class="slide-number">06 / 09</span>
+        </header>
+        <div class="slide-body">
+          <p class="eyebrow">Texnik yechim</p>
+          <h2>Frontend va backend arxitekturasi</h2>
+          <div class="stack">
+            <div class="stack-block"><strong>Frontend</strong><span>React · Vite · React Router</span></div>
+            <div class="stack-block"><strong>Backend API</strong><span>Node.js · Express</span></div>
+            <div class="stack-block"><strong>Ma’lumotlar bazasi</strong><span>PostgreSQL · Sequelize ORM</span></div>
+          </div>
+          <div class="grid-2">
+            <article class="card">
+              <h3>Interfeys qatlami</h3>
+              <p>Sahifalar, navigatsiya, tarjimalar, mavzu va foydalanuvchi oqimlari.</p>
+            </article>
+            <article class="card">
+              <h3>Server qatlami</h3>
+              <p>REST yo‘nalishlari, validatsiya, ma’lumotlar modellari va Telegram tasdiqlash xizmati.</p>
+            </article>
+          </div>
+        </div>
+        <footer class="slide-footer"><span>Modulli frontend va API asosidagi backend</span><span>06</span></footer>
+      </section>
+
+      <section class="slide" aria-label="7-slayd: Telegram tasdig‘i">
+        <header class="slide-header">
+          <div class="brand"><span class="brand-mark">+</span> Smile Network Clinic</div>
+          <span class="slide-number">07 / 09</span>
+        </header>
+        <div class="slide-body">
+          <p class="eyebrow">Nazorat qilinadigan amallar</p>
+          <h2>Telegram orqali mas’ul xodim tasdig‘i</h2>
+          <div class="flow">
+            <div class="flow-item"><strong>1. So‘rov</strong><span>Foydalanuvchi amalni yuboradi</span></div>
+            <div class="flow-item"><strong>2. Backend</strong><span>Server so‘rovni tekshiradi</span></div>
+            <div class="flow-item"><strong>3. Telegram</strong><span>Admin tasdiqlash yoki rad etishni tanlaydi</span></div>
+            <div class="flow-item"><strong>4. Natija</strong><span>Tasdiq bo‘lsa, amal davom etadi</span></div>
+          </div>
+          <div class="note" style="margin-top:20px">
+            <p><strong>Izoh:</strong> himoyalangan amallar Telegram tasdig‘ini kutadi. Bot va backend bir vaqtda bitta token bilan polling qilishi kerak.</p>
+          </div>
+        </div>
+        <footer class="slide-footer"><span>Tasdiq oqimi ruxsatsiz o‘zgarishlarni cheklashga yordam beradi</span><span>07</span></footer>
+      </section>
+
+      <section class="slide" aria-label="8-slayd: joriy holat">
+        <header class="slide-header">
+          <div class="brand"><span class="brand-mark">+</span> Smile Network Clinic</div>
+          <span class="slide-number">08 / 09</span>
+        </header>
+        <div class="slide-body">
+          <p class="eyebrow">Loyihaning joriy holati</p>
+          <h2>Demo va server qismlarini aniq ajratish</h2>
+          <div class="grid-2">
+            <article class="card accent-card">
+              <div class="icon">UI</div>
+              <h3>Frontend demo</h3>
+              <p>Interfeysdagi klinika ma’lumotlarining bir qismi brauzerning localStorage xotirasida saqlanadi.</p>
+            </article>
+            <article class="card">
+              <div class="icon">API</div>
+              <h3>Backend va baza</h3>
+              <p>Express API, PostgreSQL modellari va Telegram tasdiqlash yo‘nalishlari mavjud.</p>
+            </article>
+          </div>
+          <div class="note" style="margin-top:18px">
+            <p>Himoyaga qadar real muhitdagi saqlash, ulanish va qabul jarayonini amalda sinab ko‘rsatish tavsiya etiladi.</p>
+          </div>
+        </div>
+        <footer class="slide-footer"><span>Joriy kod holati asosida tayyorlangan</span><span>08</span></footer>
+      </section>
+
+      <section class="slide" aria-label="9-slayd: xulosa va keyingi qadamlar">
+        <header class="slide-header">
+          <div class="brand"><span class="brand-mark">+</span> Smile Network Clinic</div>
+          <span class="slide-number">09 / 09</span>
+        </header>
+        <div class="slide-body">
+          <p class="eyebrow">Xulosa</p>
+          <h2>Qulay xizmat — ishonchli jarayon</h2>
+          <div class="roadmap">
+            <div class="roadmap-item"><b>1</b><p>Frontend va backend integratsiyasini real ma’lumotlar bilan yakunlash.</p></div>
+            <div class="roadmap-item"><b>2</b><p>Qabul, tasdiqlash va xatolik holatlarini to‘liq sinovdan o‘tkazish.</p></div>
+            <div class="roadmap-item"><b>3</b><p>Maxfiy sozlamalarni himoyalash va loyihani serverga joylashtirish.</p></div>
+          </div>
+          <p class="lead" style="margin:28px 0 0;color:var(--ink)">E’tiboringiz uchun rahmat!</p>
+        </div>
+        <footer class="slide-footer"><span>Smile Network Clinic</span><span>09</span></footer>
+      </section>
+    </div>
+  </main>
+
+  <nav class="controls" aria-label="Slayd boshqaruvi">
+    <button type="button" id="prev" aria-label="Oldingi slayd">← Oldingi</button>
+    <span class="counter" id="counter" aria-live="polite">1 / 9</span>
+    <button type="button" id="next" aria-label="Keyingi slayd">Keyingi →</button>
+    <button type="button" id="print" aria-label="Chop etish yoki PDF saqlash">PDF / Chop etish</button>
+  </nav>
+  <div class="progress" aria-hidden="true"><span id="progress"></span></div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    const counter = document.getElementById("counter");
+    const progress = document.getElementById("progress");
+    let current = 0;
+
+    function showSlide(index) {
+      current = (index + slides.length) % slides.length;
+      slides.forEach((slide, i) => {
+        slide.classList.toggle("active", i === current);
+        slide.setAttribute("aria-hidden", String(i !== current));
+      });
+      counter.textContent = `${current + 1} / ${slides.length}`;
+      progress.style.width = `${((current + 1) / slides.length) * 100}%`;
+    }
+
+    document.getElementById("prev").addEventListener("click", () => showSlide(current - 1));
+    document.getElementById("next").addEventListener("click", () => showSlide(current + 1));
+    document.getElementById("print").addEventListener("click", () => window.print());
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight" || event.key === " ") showSlide(current + 1);
+      if (event.key === "ArrowLeft") showSlide(current - 1);
+      if (event.key === "Home") showSlide(0);
+      if (event.key === "End") showSlide(slides.length - 1);
+    });
+
+    showSlide(0);
+  </script>
+</body>
+</html>

@@ -45,7 +45,7 @@ export default function BookingModal({ onClose, initialContext }) {
     .filter((a) => a.status !== "cancelled" && a.doctorId === activeDoctor.id && a.date === date)
     .map((a) => a.slot);
 
-  const handleConfirm = (e) => {
+  const handleConfirm = async (e) => {
     e.preventDefault();
     setError("");
     if (!patientName.trim() || !isValidPhone(patientPhone) || !slot) {
@@ -53,7 +53,8 @@ export default function BookingModal({ onClose, initialContext }) {
       return;
     }
 
-    const res = clinicApi.createAppointment({
+    setError("Telegram tasdig'i kutilmoqda...");
+    const res = await clinicApi.createAppointment({
       userId: user?._id || "guest",
       patientName: patientName.trim(),
       patientPhone: patientPhone.trim(),
@@ -66,6 +67,7 @@ export default function BookingModal({ onClose, initialContext }) {
       notes: notes.trim(),
     });
 
+    setError("");
     if (!res.success) {
       setError(res.status === 409 ? t.booking.conflictError : res.message);
       return;
