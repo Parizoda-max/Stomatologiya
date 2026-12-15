@@ -1,4 +1,4 @@
-// Demo data stays in localStorage; all business-data writes require Telegram approval from the backend.
+// Demo data stays in localStorage.
 
 import { BRANCHES, INITIAL_DOCTORS, INITIAL_SERVICES } from "../data/clinicData";
 
@@ -9,42 +9,6 @@ const STORAGE_KEYS = {
   audit: "smilenetwork_v1_audit",
   session: "smilenetwork_v1_session",
 };
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:3333/api";
-
-async function requestApproval(action, details = {}) {
-  let response;
-  try {
-    response = await fetch(`${API_BASE_URL}/telegram/approval`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, details }),
-    });
-  } catch (_error) {
-    return {
-      success: false,
-      status: 503,
-      message: "Telegram tasdiqlash serveriga ulanib bo'lmadi",
-    };
-  }
-
-  const responseText = await response.text();
-  let result = {};
-  try {
-    result = responseText ? JSON.parse(responseText) : {};
-  } catch (_error) {
-    result = { message: responseText };
-  }
-
-  if (!response.ok) {
-    return {
-      success: false,
-      status: response.status,
-      message: result.message || responseText || "Telegram tasdig'i olinmadi",
-    };
-  }
-  return { success: true, approvalId: result.approvalId };
-}
 
 // Lightweight client-side digest so passwords are never stored in plain text in localStorage
 function hashDemoSecret(raw) {
@@ -195,11 +159,6 @@ export const clinicApi = {
       };
     }
 
-    const approval = await requestApproval("Foydalanuvchini ro'yxatdan o'tkazish", {
-      role: payload.role || "patient",
-    });
-    if (!approval.success) return approval;
-
     const newUser = {
       _id: `usr-${Date.now()}`,
       username: payload.username.trim(),
@@ -276,9 +235,6 @@ export const clinicApi = {
       return { success: false, message: "User not found" };
     }
 
-    const approval = await requestApproval("Parolni tiklash");
-    if (!approval.success) return approval;
-
     users[idx].passwordHash = hashDemoSecret(newPassword);
     writeStore(STORAGE_KEYS.users, users);
     addAudit(users[idx].username, "PASSWORD_RESET", users[idx].username);
@@ -332,13 +288,6 @@ export const clinicApi = {
       }
     }
 
-    const approval = await requestApproval("Foydalanuvchi ma'lumotlarini o'zgartirish", {
-      id,
-      role: updates.role,
-      status: updates.isBlocked === undefined ? undefined : updates.isBlocked ? "blocked" : "active",
-    });
-    if (!approval.success) return approval;
-
     const nextUser = {
       ...current,
       ...(updates.username !== undefined ? { username: updates.username.trim() } : {}),
@@ -368,9 +317,6 @@ export const clinicApi = {
     const users = readStore(STORAGE_KEYS.users, []);
     const target = users.find((u) => u._id === id);
     if (!target) return { success: false, status: 404, message: "User not found" };
-    const approval = await requestApproval("Foydalanuvchini o'chirish", { id });
-    if (!approval.success) return approval;
-
     writeStore(
       STORAGE_KEYS.users,
       users.filter((u) => u._id !== id)
@@ -398,27 +344,12 @@ export const clinicApi = {
     if (serviceData.id) {
       const idx = services.findIndex((s) => s.id === serviceData.id);
       if (idx !== -1) {
-        const approval = await requestApproval("Xizmat ma'lumotlarini o'zgartirish", {
-          id: serviceData.id,
-          category: serviceData.category,
-          price: serviceData.price,
-          durationMin: serviceData.durationMin,
-        });
-        if (!approval.success) return approval;
-
         services[idx] = { ...services[idx], ...serviceData };
         writeStore(STORAGE_KEYS.services, services);
         addAudit(actorUsername, "SERVICE_UPDATE", serviceData.id);
         return { success: true, services };
       }
     }
-    const approval = await requestApproval("Yangi xizmat qo'shish", {
-      category: serviceData.category,
-      price: serviceData.price,
-      durationMin: serviceData.durationMin,
-    });
-    if (!approval.success) return approval;
-
     const newSrv = {
       ...serviceData,
       id: `srv-${Date.now()}`,
@@ -431,9 +362,6 @@ export const clinicApi = {
   },
 
   async deleteService(id, actorUsername) {
-    const approval = await requestApproval("Xizmatni o'chirish", { id });
-    if (!approval.success) return approval;
-
     const services = readStore(STORAGE_KEYS.services, INITIAL_SERVICES).filter((s) => s.id !== id);
     writeStore(STORAGE_KEYS.services, services);
     addAudit(actorUsername, "SERVICE_DELETE", id);
@@ -461,16 +389,6 @@ export const clinicApi = {
       return { success: false, status: 409, message: "Slot already booked" };
     }
 
-    const approval = await requestApproval("Qabulga yozilish", {
-      userId: payload.userId,
-      branchId: payload.branchId,
-      serviceId: payload.serviceId,
-      doctorId: payload.doctorId,
-      date: payload.date,
-      slot: payload.slot,
-    });
-    if (!approval.success) return approval;
-
     const record = {
       id: `apt-${Date.now()}`,
       ...payload,
@@ -489,9 +407,6 @@ export const clinicApi = {
     if (idx === -1) {
       return { success: false, status: 404, message: "Appointment not found" };
     }
-
-    const approval = await requestApproval("Qabul holatini o'zgartirish", { id, status });
-    if (!approval.success) return approval;
 
     list[idx].status = status;
     writeStore(STORAGE_KEYS.appointments, list);

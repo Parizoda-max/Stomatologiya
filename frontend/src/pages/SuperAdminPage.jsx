@@ -69,7 +69,6 @@ export default function SuperAdminPage() {
       setNotice(t.auth.passwordRule);
       return;
     }
-    setNotice("Telegram tasdig'i kutilmoqda...");
     const res = await clinicApi.postRegister(newUser);
     setNotice(res.message);
     if (res.success) {
@@ -83,7 +82,6 @@ export default function SuperAdminPage() {
       setNotice(t.admin.selfGuard);
       return;
     }
-    setNotice("Telegram tasdig'i kutilmoqda...");
     const result = await clinicApi.updateUser(target._id, { role: nextRole }, activeUser?.username);
     if (!result.success) {
       setNotice(result.message);
@@ -98,7 +96,6 @@ export default function SuperAdminPage() {
       setNotice(t.admin.selfGuard);
       return;
     }
-    setNotice("Telegram tasdig'i kutilmoqda...");
     const result = await clinicApi.updateUser(target._id, { isBlocked: !target.isBlocked }, activeUser?.username);
     if (!result.success) {
       setNotice(result.message);
@@ -113,7 +110,6 @@ export default function SuperAdminPage() {
       setNotice(t.admin.selfGuard);
       return;
     }
-    setNotice("Telegram tasdig'i kutilmoqda...");
     const result = await clinicApi.deleteUserById(target._id, activeUser?._id, activeUser?.username);
     if (!result.success) {
       setNotice(result.message);
@@ -124,7 +120,6 @@ export default function SuperAdminPage() {
   };
 
   const handleAptStatus = async (aptId, status) => {
-    setNotice("Telegram tasdig'i kutilmoqda...");
     const result = await clinicApi.updateAppointmentStatus(aptId, status, activeUser?.username);
     if (!result.success) {
       setNotice(result.message);
@@ -137,7 +132,6 @@ export default function SuperAdminPage() {
   const handleAddService = async (e) => {
     e.preventDefault();
     if (!newService.titleUz.trim()) return;
-    setNotice("Telegram tasdig'i kutilmoqda...");
     const result = await clinicApi.saveService(
       {
         category: newService.category,
@@ -167,7 +161,6 @@ export default function SuperAdminPage() {
   };
 
   const handleDeleteService = async (id) => {
-    setNotice("Telegram tasdig'i kutilmoqda...");
     const result = await clinicApi.deleteService(id, activeUser?.username);
     if (!result.success) {
       setNotice(result.message);

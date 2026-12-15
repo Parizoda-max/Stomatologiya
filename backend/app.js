@@ -12,9 +12,7 @@ const authRoutes = require("./routes/authRoute");
 const serviceRoutes = require("./routes/serviceRoute");
 const appointmentRoutes = require("./routes/appointmentRoute");
 const auditRoutes = require("./routes/auditRoute");
-const telegramApprovalRoutes = require("./routes/telegramApprovalRoute");
-const telegramApproval = require("./middleware/telegramApproval");
-const { startTelegramBot } = require("./services/telegramBot");
+
 const { setupSwagger } = require("./swagger/swagger");
 
 const app = express();
@@ -28,8 +26,7 @@ app.use(
 );
 
 // Routes
-app.use("/api", telegramApprovalRoutes);
-app.use("/api", telegramApproval);
+
 app.use("/api", userRouter);
 app.use("/api", branchRoutes);
 app.use("/api", doctorRoutes);
@@ -42,16 +39,11 @@ app.use("/api", auditRoutes);
 setupSwagger(app);
 
 const PORT = process.env.PORT || 3333;
-app.use((error, _req, res, _next) => {
-  console.error("Unhandled API error:", error);
-  res.status(500).send("Internal server error");
-});
 
 async function startServer() {
   try {
     await sequelize.authenticate();
     await sequelize.sync();
-    await startTelegramBot();
 
     app.listen(PORT, () => {
       console.log(`Server is running on http://localhost:${PORT}`);

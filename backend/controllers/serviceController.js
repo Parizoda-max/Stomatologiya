@@ -17,26 +17,34 @@ exports.createService = async (req, res) => {
       return res.status(400).send("One or more branch IDs are invalid");
     }
 
-    const service = await Service.create({
-      category: req.body.category,
-      price: req.body.price,
-      durationMin: req.body.durationMin,
-      titleUz: req.body.titleUz,
-      titleRu: req.body.titleRu,
-      titleEn: req.body.titleEn,
-      descUz: req.body.descUz,
-      descRu: req.body.descRu,
-      descEn: req.body.descEn,
-      warrantyUz: req.body.warrantyUz,
-      warrantyRu: req.body.warrantyRu,
-      warrantyEn: req.body.warrantyEn,
-      protocol: req.body.protocol,
-    });
-    await service.setBranches(branches);
+    const createdService = await Service.sequelize.transaction(
+      async (transaction) => {
+        const service = await Service.create(
+          {
+            category: req.body.category,
+            price: req.body.price,
+            durationMin: req.body.durationMin,
+            titleUz: req.body.titleUz,
+            titleRu: req.body.titleRu,
+            titleEn: req.body.titleEn,
+            descUz: req.body.descUz,
+            descRu: req.body.descRu,
+            descEn: req.body.descEn,
+            warrantyUz: req.body.warrantyUz,
+            warrantyRu: req.body.warrantyRu,
+            warrantyEn: req.body.warrantyEn,
+            protocol: req.body.protocol,
+          },
+          { transaction },
+        );
+        await service.setBranches(branches, { transaction });
 
-    const createdService = await Service.findByPk(service.id, {
-      include: [{ model: Branch, as: "branches" }],
-    });
+        return Service.findByPk(service.id, {
+          include: [{ model: Branch, as: "branches" }],
+          transaction,
+        });
+      },
+    );
     res.status(201).send(createdService);
   } catch (error) {
     res.status(500).send(error.message);

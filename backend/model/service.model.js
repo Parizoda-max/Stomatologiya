@@ -61,6 +61,8 @@ module.exports = (sequelize, DataTypes) => {
     Service.belongsToMany(models.Branch, {
       through: "service_branches",
       as: "branches",
+      foreignKey: "serviceId",
+      otherKey: "branchId",
     });
     Service.hasMany(models.Appointment, {
       foreignKey: "serviceId",

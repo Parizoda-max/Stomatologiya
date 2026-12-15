@@ -2,6 +2,10 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { User, AuditLog } = require("../model");
 const { UniqueConstraintError, ValidationError } = require("sequelize");
+const {
+  validateLogin,
+  validateRegister,
+} = require("../validation/authValidation");
 
 const safeUser = (user) => {
   const value = user.toJSON();
@@ -10,11 +14,12 @@ const safeUser = (user) => {
 };
 
 exports.login = async (req, res) => {
-  try {
-    const { username, password } = req.body;
-    if (!username || !password) return res.status(400).send("Username and password are required");
+  const { error, value } = validateLogin(req.body);
+  if (error) return res.status(400).send(error.details[0].message);
 
-    const user = await User.findOne({ where: { username: String(username).trim().toLowerCase() } });
+  try {
+    const { username, password } = value;
+    const user = await User.findOne({ where: { username } });
     if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
       return res.status(401).send("Username or password is invalid!");
     }
@@ -32,18 +37,31 @@ exports.login = async (req, res) => {
 };
 
 exports.register = async (req, res) => {
+  const { error, value } = validateRegister(req.body);
+  if (error) return res.status(400).send(error.details[0].message);
+
   try {
-    const username = String(req.body.username || "").trim().toLowerCase();
-    if (!username || !req.body.password) return res.status(400).send("Username and password are required");
+    const {
+      username,
+      password,
+      firstname,
+      lastname,
+      birthday,
+      gender,
+      address,
+      phone,
+    } = value;
     if (await User.findOne({ where: { username } })) {
       return res.status(400).send("Username already exists");
     }
-    const { password, ...profile } = req.body;
     const user = await User.create({
-      ...profile,
       username,
-      firstname: String(req.body.firstname || "").trim(),
-      lastname: String(req.body.lastname || "").trim(),
+      firstname,
+      lastname,
+      birthday: birthday || null,
+      gender: gender || null,
+      address: address || null,
+      phone: phone || null,
       passwordHash: await bcrypt.hash(password, 12),
     });
     await AuditLog.create({ actorId: user.id, actor: user.username, action: "USER_REGISTER", target: user.username });

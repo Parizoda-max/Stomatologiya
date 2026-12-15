@@ -53,7 +53,6 @@ export default function BookingModal({ onClose, initialContext }) {
       return;
     }
 
-    setError("Telegram tasdig'i kutilmoqda...");
     const res = await clinicApi.createAppointment({
       userId: user?._id || "guest",
       patientName: patientName.trim(),

@@ -47,7 +47,6 @@ export default function ProfilePage() {
     setProfileMsg("");
     try {
       const dataUrl = await compressAvatarFile(file);
-      setProfileMsg("Telegram tasdig'i kutilmoqda...");
       const res = await updateCurrentUser({ avatar: dataUrl });
       if (res.success) setProfileMsg(t.profile.savedMsg);
       else {
@@ -64,7 +63,7 @@ export default function ProfilePage() {
 
   const handleRemoveAvatar = async () => {
     setProfileErr("");
-    setProfileMsg("Telegram tasdig'i kutilmoqda...");
+    setProfileMsg("");
     const res = await updateCurrentUser({ avatar: "" });
     if (res.success) setProfileMsg(t.profile.savedMsg);
     else {
@@ -81,7 +80,6 @@ export default function ProfilePage() {
       setProfileErr("Phone format: +998XXXXXXXXX");
       return;
     }
-    setProfileMsg("Telegram tasdig'i kutilmoqda...");
     const res = await updateCurrentUser(form);
     if (!res.success) {
       setProfileMsg("");
@@ -102,7 +100,6 @@ export default function ProfilePage() {
       setPassErr("Passwords do not match.");
       return;
     }
-    setPassMsg("Telegram tasdig'i kutilmoqda...");
     const res = await updateCurrentUser({
       currentPassword: passForm.currentPassword,
       password: passForm.newPassword,
@@ -118,7 +115,6 @@ export default function ProfilePage() {
 
   const handleCancelAppointment = async (id) => {
     setProfileErr("");
-    setProfileMsg("Telegram tasdig'i kutilmoqda...");
     const result = await clinicApi.updateAppointmentStatus(id, "cancelled", user.username);
     if (!result.success) {
       setProfileMsg("");
