@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Odontogram from "../components/odontogram/Odontogram";
 import { BRANCHES } from "../data/clinicData";
 import { useI18n } from "../context/I18nContext";
@@ -10,8 +10,30 @@ export default function ServicesPage({ onOpenBooking }) {
   const [selectedTooth, setSelectedTooth] = useState(16);
   const [branchFilter, setBranchFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [services, setServices] = useState([]);
+  const [servicesError, setServicesError] = useState("");
+  const [servicesLoaded, setServicesLoaded] = useState(false);
 
-  const services = clinicApi.getServices();
+  useEffect(() => {
+    let active = true;
+    clinicApi.getServices()
+      .then((result) => {
+        if (active) {
+          setServices(result);
+          setServicesLoaded(true);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setServicesError(error.message);
+          setServicesLoaded(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const categories = Object.keys(t.services.categories);
 
   const visibleServices = services.filter((s) => {
@@ -28,6 +50,8 @@ export default function ServicesPage({ onOpenBooking }) {
           <h1 className="page-title">{t.services.title}</h1>
           <p className="page-subtitle">{t.services.subtitle}</p>
         </div>
+
+        {servicesError && <div className="alert alert-error" role="alert">{servicesError}</div>}
 
         <div style={{ marginBottom: "36px" }}>
           <Odontogram
@@ -122,6 +146,9 @@ export default function ServicesPage({ onOpenBooking }) {
             </article>
           ))}
         </div>
+        {servicesLoaded && !servicesError && services.length === 0 && (
+          <div className="alert alert-info" style={{ marginTop: "20px" }}>Hozircha xizmatlar mavjud emas.</div>
+        )}
       </div>
     </section>
   );

@@ -1,16 +1,14 @@
-// Demo data stays in localStorage.
+import { BRANCHES, INITIAL_DOCTORS } from "../data/clinicData";
 
-import { BRANCHES, INITIAL_DOCTORS, INITIAL_SERVICES } from "../data/clinicData";
+const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:3333/api").replace(/\/$/, "");
 
 const STORAGE_KEYS = {
   users: "smilenetwork_v1_users",
-  services: "smilenetwork_v1_services",
   appointments: "smilenetwork_v1_appointments",
   audit: "smilenetwork_v1_audit",
   session: "smilenetwork_v1_session",
 };
 
-// Lightweight client-side digest so passwords are never stored in plain text in localStorage
 function hashDemoSecret(raw) {
   let hash = 2166136261;
   const input = `sn_salt_${raw}`;
@@ -38,6 +36,63 @@ function readStore(key, fallback) {
 
 function writeStore(key, value) {
   localStorage.setItem(key, JSON.stringify(value));
+}
+
+async function requestApi(path, options) {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+    },
+  });
+  const body = await response.text();
+  if (!response.ok) {
+    throw new Error(body || `API request failed (${response.status})`);
+  }
+  return body ? JSON.parse(body) : null;
+}
+
+function mapApiService(service) {
+  return {
+    id: service.id,
+    category: service.category,
+    branches: (service.branches || [])
+      .map((branch) => BRANCHES.find((item) => item.code === branch.code)?.id)
+      .filter(Boolean),
+    price: service.price,
+    durationMin: service.durationMin,
+    title: { uz: service.titleUz, ru: service.titleRu, en: service.titleEn },
+    desc: { uz: service.descUz || "", ru: service.descRu || "", en: service.descEn || "" },
+    warranty: {
+      uz: service.warrantyUz || "",
+      ru: service.warrantyRu || "",
+      en: service.warrantyEn || "",
+    },
+    protocol: service.protocol || {},
+  };
+}
+
+function toApiService(serviceData, branchIds) {
+  const title = serviceData.title || {};
+  const desc = serviceData.desc || {};
+  const warranty = serviceData.warranty || {};
+  return {
+    category: serviceData.category,
+    price: Number(serviceData.price),
+    durationMin: Number(serviceData.durationMin),
+    titleUz: serviceData.titleUz || title.uz || "",
+    titleRu: serviceData.titleRu || title.ru || "",
+    titleEn: serviceData.titleEn || title.en || "",
+    descUz: serviceData.descUz || desc.uz || "",
+    descRu: serviceData.descRu || desc.ru || "",
+    descEn: serviceData.descEn || desc.en || "",
+    warrantyUz: serviceData.warrantyUz || warranty.uz || "",
+    warrantyRu: serviceData.warrantyRu || warranty.ru || "",
+    warrantyEn: serviceData.warrantyEn || warranty.en || "",
+    protocol: serviceData.protocol || {},
+    branchIds,
+  };
 }
 
 function ensureSeeded() {
@@ -93,10 +148,6 @@ function ensureSeeded() {
     writeStore(STORAGE_KEYS.users, seedUsers);
   }
 
-  if (!readStore(STORAGE_KEYS.services, null)) {
-    writeStore(STORAGE_KEYS.services, INITIAL_SERVICES);
-  }
-
   if (!readStore(STORAGE_KEYS.appointments, null)) {
     const today = new Date().toISOString().slice(0, 10);
     writeStore(STORAGE_KEYS.appointments, [
@@ -146,7 +197,6 @@ function addAudit(actor, action, target) {
 }
 
 export const clinicApi = {
-  // ---- Auth & Users (/users/*) ----
   async postRegister(payload) {
     ensureSeeded();
     const users = readStore(STORAGE_KEYS.users, []);
@@ -325,7 +375,6 @@ export const clinicApi = {
     return { success: true, message: "User deleted successfully" };
   },
 
-  // ---- Branches, Doctors, Services ----
   getBranches() {
     return BRANCHES;
   },
@@ -334,41 +383,30 @@ export const clinicApi = {
     return INITIAL_DOCTORS;
   },
 
-  getServices() {
-    ensureSeeded();
-    return readStore(STORAGE_KEYS.services, INITIAL_SERVICES);
+  async getServices() {
+    const services = await requestApi("/services");
+    return services.map(mapApiService);
   },
 
-  async saveService(serviceData, actorUsername) {
-    const services = readStore(STORAGE_KEYS.services, INITIAL_SERVICES);
-    if (serviceData.id) {
-      const idx = services.findIndex((s) => s.id === serviceData.id);
-      if (idx !== -1) {
-        services[idx] = { ...services[idx], ...serviceData };
-        writeStore(STORAGE_KEYS.services, services);
-        addAudit(actorUsername, "SERVICE_UPDATE", serviceData.id);
-        return { success: true, services };
-      }
+  async saveService(serviceData) {
+    const branches = await requestApi("/branches");
+    if (!branches.length) {
+      throw new Error("Cannot save service: no branches are configured in the database.");
     }
-    const newSrv = {
-      ...serviceData,
-      id: `srv-${Date.now()}`,
-      branches: serviceData.branches?.length ? serviceData.branches : BRANCHES.map((b) => b.id),
-    };
-    services.unshift(newSrv);
-    writeStore(STORAGE_KEYS.services, services);
-    addAudit(actorUsername, "SERVICE_CREATE", newSrv.id);
-    return { success: true, services };
+    const payload = toApiService(serviceData, branches.map((branch) => branch.id));
+    const path = serviceData.id ? `/services/${serviceData.id}` : "/services";
+    const result = await requestApi(path, {
+      method: serviceData.id ? "PUT" : "POST",
+      body: JSON.stringify(payload),
+    });
+    return { success: true, service: mapApiService(result) };
   },
 
-  async deleteService(id, actorUsername) {
-    const services = readStore(STORAGE_KEYS.services, INITIAL_SERVICES).filter((s) => s.id !== id);
-    writeStore(STORAGE_KEYS.services, services);
-    addAudit(actorUsername, "SERVICE_DELETE", id);
-    return { success: true, services };
+  async deleteService(id) {
+    await requestApi(`/services/${id}`, { method: "DELETE" });
+    return { success: true };
   },
 
-  // ---- Appointments (with 409 slot double-booking guard) ----
   getAppointments() {
     ensureSeeded();
     return readStore(STORAGE_KEYS.appointments, []);
@@ -419,7 +457,6 @@ export const clinicApi = {
     return readStore(STORAGE_KEYS.audit, []);
   },
 
-  // ---- Session Persistence ----
   getSavedSession() {
     return readStore(STORAGE_KEYS.session, null);
   },

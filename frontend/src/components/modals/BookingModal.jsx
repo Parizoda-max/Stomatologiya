@@ -10,12 +10,13 @@ const ALL_TEETH = [...UPPER_TEETH, ...LOWER_TEETH];
 export default function BookingModal({ onClose, initialContext }) {
   const { lang, t } = useI18n();
   const { user } = useAuth();
-  const [services] = useState(() => clinicApi.getServices());
+  const [services, setServices] = useState([]);
+  const [servicesError, setServicesError] = useState("");
   const [today] = useState(getTodayIso);
 
   const [step, setStep] = useState(1);
   const [branchId, setBranchId] = useState(initialContext?.branchId || BRANCHES[0].id);
-  const [serviceId, setServiceId] = useState(() => initialContext?.serviceId || services[0]?.id || "");
+  const [serviceId, setServiceId] = useState(initialContext?.serviceId || "");
   const [toothNumber, setToothNumber] = useState(
     initialContext?.toothNumber ? String(initialContext.toothNumber) : ""
   );
@@ -37,6 +38,22 @@ export default function BookingModal({ onClose, initialContext }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  useEffect(() => {
+    let active = true;
+    clinicApi.getServices()
+      .then((result) => {
+        if (!active) return;
+        setServices(result);
+        setServiceId((current) => current || initialContext?.serviceId || result[0]?.id || "");
+      })
+      .catch((error) => {
+        if (active) setServicesError(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [initialContext?.serviceId]);
 
   const branchDoctors = INITIAL_DOCTORS.filter((d) => d.branchId === branchId);
   const activeDoctor = INITIAL_DOCTORS.find((d) => d.id === doctorId) || branchDoctors[0] || INITIAL_DOCTORS[0];
@@ -116,6 +133,7 @@ export default function BookingModal({ onClose, initialContext }) {
 
             {step === 1 && (
               <div className="form-grid">
+                {servicesError && <div className="alert alert-error" role="alert">{servicesError}</div>}
                 <label className="field">
                   <span className="field-label">{t.booking.branch}</span>
                   <select
@@ -156,7 +174,12 @@ export default function BookingModal({ onClose, initialContext }) {
                 </label>
 
                 <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "6px" }}>
-                  <button type="button" className="btn btn-primary" onClick={() => setStep(2)}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={!serviceId || Boolean(servicesError)}
+                    onClick={() => setStep(2)}
+                  >
                     {t.booking.next}
                   </button>
                 </div>

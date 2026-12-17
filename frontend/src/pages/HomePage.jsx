@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { BRANCHES, INITIAL_DOCTORS } from "../data/clinicData";
 import { useI18n } from "../context/I18nContext";
@@ -8,7 +8,22 @@ import { formatPrice } from "../utils/validators";
 export default function HomePage({ onOpenBooking, onOpenSos }) {
   const { lang, t } = useI18n();
   const [activeBranch, setActiveBranch] = useState("all");
-  const services = clinicApi.getServices();
+  const [services, setServices] = useState([]);
+  const [servicesError, setServicesError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    clinicApi.getServices()
+      .then((result) => {
+        if (active) setServices(result);
+      })
+      .catch((error) => {
+        if (active) setServicesError(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredServices =
     activeBranch === "all"
@@ -138,6 +153,7 @@ export default function HomePage({ onOpenBooking, onOpenSos }) {
           </div>
 
           <div className="grid-3">
+            {servicesError && <div className="alert alert-error" role="alert">{servicesError}</div>}
             {filteredServices.map((srv) => (
               <article key={srv.id} className="card card-interactive" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "14px" }}>
                 <div>

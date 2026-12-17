@@ -13,11 +13,10 @@ export default function SuperAdminPage() {
   const [users, setUsers] = useState([]);
   const [userSearch, setUserSearch] = useState("");
   const [appointments, setAppointments] = useState(() => clinicApi.getAppointments());
-  const [services, setServices] = useState(() => clinicApi.getServices());
+  const [services, setServices] = useState([]);
   const [auditLogs, setAuditLogs] = useState(() => clinicApi.getAuditLogs());
   const [notice, setNotice] = useState("");
 
-  // Add user form
   const [newUser, setNewUser] = useState({
     username: "",
     password: "",
@@ -27,7 +26,6 @@ export default function SuperAdminPage() {
     role: "patient",
   });
 
-  // Add service form
   const [newService, setNewService] = useState({
     titleUz: "",
     titleRu: "",
@@ -41,7 +39,11 @@ export default function SuperAdminPage() {
     const res = query ? await clinicApi.searchUser(query) : await clinicApi.getUsers();
     if (res.success) setUsers(res.innerData);
     setAppointments(clinicApi.getAppointments());
-    setServices(clinicApi.getServices());
+    try {
+      setServices(await clinicApi.getServices());
+    } catch (error) {
+      setNotice(error.message);
+    }
     setAuditLogs(clinicApi.getAuditLogs());
   };
 
@@ -52,6 +54,13 @@ export default function SuperAdminPage() {
         setUsers(res.innerData);
       }
     });
+    clinicApi.getServices()
+      .then((result) => {
+        if (active) setServices(result);
+      })
+      .catch((error) => {
+        if (active) setNotice(error.message);
+      });
     return () => {
       active = false;
     };
@@ -132,8 +141,8 @@ export default function SuperAdminPage() {
   const handleAddService = async (e) => {
     e.preventDefault();
     if (!newService.titleUz.trim()) return;
-    const result = await clinicApi.saveService(
-      {
+    try {
+      await clinicApi.saveService({
         category: newService.category,
         price: Number(newService.price) || 200000,
         durationMin: Number(newService.durationMin) || 30,
@@ -148,11 +157,9 @@ export default function SuperAdminPage() {
           ru: "По клиническому протоколу SmileNetwork Pro.",
           en: "Performed under SmileNetwork Pro clinical protocol.",
         },
-      },
-      activeUser?.username
-    );
-    if (!result.success) {
-      setNotice(result.message);
+      });
+    } catch (error) {
+      setNotice(error.message);
       return;
     }
     setNotice("");
@@ -161,9 +168,10 @@ export default function SuperAdminPage() {
   };
 
   const handleDeleteService = async (id) => {
-    const result = await clinicApi.deleteService(id, activeUser?.username);
-    if (!result.success) {
-      setNotice(result.message);
+    try {
+      await clinicApi.deleteService(id);
+    } catch (error) {
+      setNotice(error.message);
       return;
     }
     setNotice("");
