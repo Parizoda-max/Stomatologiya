@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import Odontogram from "../components/odontogram/Odontogram";
-import { BRANCHES } from "../data/clinicData";
 import { useI18n } from "../context/I18nContext";
 import { clinicApi } from "../services/clinicApi";
 import { formatPrice } from "../utils/validators";
@@ -11,15 +10,17 @@ export default function ServicesPage({ onOpenBooking }) {
   const [branchFilter, setBranchFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [services, setServices] = useState([]);
+  const [branches, setBranches] = useState([]);
   const [servicesError, setServicesError] = useState("");
   const [servicesLoaded, setServicesLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
-    clinicApi.getServices()
-      .then((result) => {
+    Promise.all([clinicApi.getServices(), clinicApi.getBranches()])
+      .then(([result, branchResult]) => {
         if (active) {
           setServices(result);
+          setBranches(branchResult);
           setServicesLoaded(true);
         }
       })
@@ -62,7 +63,7 @@ export default function ServicesPage({ onOpenBooking }) {
               onOpenBooking({
                 toothNumber: toothNum,
                 serviceId: srvId,
-                branchId: branchFilter !== "all" ? branchFilter : BRANCHES[0].id,
+                branchId: branchFilter !== "all" ? branchFilter : branches[0]?.id,
               })
             }
           />
@@ -73,7 +74,7 @@ export default function ServicesPage({ onOpenBooking }) {
             <span className="field-label">{t.services.filterBranch}</span>
             <select className="select" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
               <option value="all">{t.home.allBranches}</option>
-              {BRANCHES.map((b) => (
+              {branches.map((b) => (
                 <option key={b.id} value={b.id}>{b.name[lang]}</option>
               ))}
             </select>

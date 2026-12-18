@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { BRANCHES, INITIAL_DOCTORS } from "../data/clinicData";
+import { useEffect, useState } from "react";
 import { useI18n } from "../context/I18nContext";
 import { clinicApi } from "../services/clinicApi";
 import { getTodayIso } from "../utils/validators";
@@ -9,9 +8,29 @@ export default function DoctorsPage({ onOpenBooking }) {
   const [branchId, setBranchId] = useState("all");
   const [search, setSearch] = useState("");
   const [today] = useState(getTodayIso);
-  const appointments = clinicApi.getAppointments();
+  const [branches, setBranches] = useState([]);
+  const [doctors, setDoctors] = useState([]);
+  const [appointments, setAppointments] = useState([]);
+  const [loadError, setLoadError] = useState("");
 
-  const filtered = INITIAL_DOCTORS.filter((doc) => {
+  useEffect(() => {
+    let active = true;
+    Promise.all([clinicApi.getBranches(), clinicApi.getDoctors(), clinicApi.getAppointments()])
+      .then(([branchResult, doctorResult, appointmentResult]) => {
+        if (!active) return;
+        setBranches(branchResult);
+        setDoctors(doctorResult);
+        setAppointments(appointmentResult);
+      })
+      .catch((error) => {
+        if (active) setLoadError(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const filtered = doctors.filter((doc) => {
     const okBranch = branchId === "all" || doc.branchId === branchId;
     const q = search.trim().toLowerCase();
     const okQuery =
@@ -46,11 +65,13 @@ export default function DoctorsPage({ onOpenBooking }) {
             onChange={(e) => setBranchId(e.target.value)}
           >
             <option value="all">{t.home.allBranches}</option>
-            {BRANCHES.map((b) => (
+            {branches.map((b) => (
               <option key={b.id} value={b.id}>{b.name[lang]}</option>
             ))}
           </select>
         </div>
+
+        {loadError && <div className="alert alert-error" role="alert">{loadError}</div>}
 
         {filtered.length === 0 ? (
           <div className="card" style={{ textAlign: "center", color: "var(--text-secondary)" }}>
@@ -59,7 +80,7 @@ export default function DoctorsPage({ onOpenBooking }) {
         ) : (
           <div className="grid-2">
             {filtered.map((doc) => {
-              const branch = BRANCHES.find((b) => b.id === doc.branchId);
+              const branch = branches.find((b) => b.id === doc.branchId);
               const takenToday = appointments
                 .filter((a) => a.status !== "cancelled" && a.doctorId === doc.id && a.date === today)
                 .map((a) => a.slot);

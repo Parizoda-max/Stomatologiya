@@ -1,10 +1,27 @@
-import { useState } from "react";
-import { BRANCHES, FAQ_ITEMS } from "../data/clinicData";
+import { useEffect, useState } from "react";
+import { FAQ_ITEMS } from "../data/clinicData";
 import { useI18n } from "../context/I18nContext";
+import { clinicApi } from "../services/clinicApi";
 
 export default function ClinicPage({ onOpenBooking, onOpenSos }) {
   const { lang, t } = useI18n();
   const [openFaq, setOpenFaq] = useState(0);
+  const [branches, setBranches] = useState([]);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    clinicApi.getBranches()
+      .then((result) => {
+        if (active) setBranches(result);
+      })
+      .catch((error) => {
+        if (active) setLoadError(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <section className="page-section anim-fade-up">
@@ -15,8 +32,9 @@ export default function ClinicPage({ onOpenBooking, onOpenSos }) {
           <p className="page-subtitle">{t.clinic.subtitle}</p>
         </div>
 
+        {loadError && <div className="alert alert-error" role="alert">{loadError}</div>}
         <div className="grid-2" style={{ marginBottom: "34px" }}>
-          {BRANCHES.map((b) => (
+          {branches.map((b) => (
             <article key={b.id} className="card card-interactive" style={{ display: "grid", gap: "10px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
                 <h2 style={{ fontSize: "1.12rem", fontWeight: 800 }}>{b.name[lang]}</h2>
@@ -28,9 +46,11 @@ export default function ClinicPage({ onOpenBooking, onOpenSos }) {
               </div>
               <div style={{ fontSize: "0.86rem" }}>
                 <strong>{t.clinic.phone}:</strong>{" "}
-                <a href={`tel:${b.phone.replace(/\s+/g, "")}`} style={{ color: "var(--accent)", fontWeight: 700 }}>
-                  {b.phone}
-                </a>
+                {b.phone ? (
+                  <a href={`tel:${String(b.phone).replace(/\s+/g, "")}`} style={{ color: "var(--accent)", fontWeight: 700 }}>
+                    {b.phone}
+                  </a>
+                ) : "—"}
               </div>
               <div>
                 <div style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--text-muted)", marginBottom: "6px" }}>

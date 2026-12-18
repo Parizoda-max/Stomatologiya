@@ -5,12 +5,6 @@ import { useI18n } from "../context/I18nContext";
 import { clinicApi } from "../services/clinicApi";
 import { getPasswordStrength, isValidPassword, isValidPhone, isValidUsername } from "../utils/validators";
 
-const DEMO_ACCOUNTS = [
-  { username: "dilnoza", pass: "Patient123!", roleKey: "patient" },
-  { username: "dr.azimov", pass: "Doctor123!", roleKey: "doctor" },
-  { username: "superadmin", pass: "Admin123!", roleKey: "super_admin" },
-];
-
 export default function LoginPage({ initialTab = "login" }) {
   const { t } = useI18n();
   const { login, register } = useAuth();
@@ -47,12 +41,9 @@ export default function LoginPage({ initialTab = "login" }) {
 
   const [resetForm, setResetForm] = useState({
     username: "",
-    codeSent: false,
-    code: "",
-    newPassword: "",
   });
 
-  const strength = getPasswordStrength(tab === "register" ? regForm.password : resetForm.newPassword);
+  const strength = getPasswordStrength(tab === "register" ? regForm.password : "");
   const strengthColors = ["var(--danger)", "var(--warning)", "var(--accent)", "var(--success)"];
 
   const handleLoginSubmit = async (e) => {
@@ -64,16 +55,6 @@ export default function LoginPage({ initialTab = "login" }) {
       return;
     }
     navigate(res.user.role === "super_admin" ? "/super-admin" : "/profile");
-  };
-
-  const handleDemoLogin = async (username, password) => {
-    setError("");
-    const res = await login({ username, password }, true);
-    if (res.success) {
-      navigate(res.user.role === "super_admin" ? "/super-admin" : "/profile");
-    } else {
-      setError(res.message);
-    }
   };
 
   const handleRegisterSubmit = async (e) => {
@@ -109,25 +90,12 @@ export default function LoginPage({ initialTab = "login" }) {
     e.preventDefault();
     setError("");
     setInfo("");
-    if (!resetForm.codeSent) {
-      if (!isValidUsername(resetForm.username)) {
-        setError("Enter valid username.");
-        return;
-      }
-      setResetForm((prev) => ({ ...prev, codeSent: true }));
-      setInfo("Demo verification code: 123456");
+    if (!isValidUsername(resetForm.username)) {
+      setError("Enter valid username.");
       return;
     }
 
-    if (!isValidPassword(resetForm.newPassword)) {
-      setError(t.auth.passwordRule);
-      return;
-    }
-    const res = await clinicApi.resetPasswordDemo({
-      username: resetForm.username,
-      code: resetForm.code,
-      newPassword: resetForm.newPassword,
-    });
+    const res = await clinicApi.resetPasswordDemo();
     if (!res.success) {
       setInfo("");
       setError(res.message);
@@ -140,7 +108,7 @@ export default function LoginPage({ initialTab = "login" }) {
   return (
     <section className="page-section anim-fade-up">
       <div className="container">
-        <div className="grid-2" style={{ alignItems: "start", gap: "24px" }}>
+        <div style={{ maxWidth: "620px", margin: "0 auto" }}>
           <div className="card" style={{ padding: "26px" }}>
             <h1 style={{ fontSize: "1.55rem", fontWeight: 800, marginBottom: "6px" }}>{t.auth.title}</h1>
             <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)", marginBottom: "18px" }}>
@@ -180,7 +148,7 @@ export default function LoginPage({ initialTab = "login" }) {
                     className="input"
                     value={loginUser}
                     onChange={(e) => setLoginUser(e.target.value)}
-                    placeholder="superadmin / dilnoza"
+                    placeholder={t.auth.username}
                     required
                   />
                 </label>
@@ -359,70 +327,12 @@ export default function LoginPage({ initialTab = "login" }) {
                   />
                 </label>
 
-                {resetForm.codeSent && (
-                  <>
-                    <label className="field">
-                      <span className="field-label">{t.auth.resetCode}</span>
-                      <input
-                        type="text"
-                        className="input"
-                        value={resetForm.code}
-                        onChange={(e) => setResetForm({ ...resetForm, code: e.target.value })}
-                        required
-                      />
-                    </label>
-                    <label className="field">
-                      <span className="field-label">{t.auth.newPassword}</span>
-                      <input
-                        type="password"
-                        className="input"
-                        value={resetForm.newPassword}
-                        onChange={(e) => setResetForm({ ...resetForm, newPassword: e.target.value })}
-                        required
-                      />
-                      <span className="field-hint">{t.auth.passwordRule}</span>
-                    </label>
-                  </>
-                )}
-
                 <button type="submit" className="btn btn-primary">
-                  {resetForm.codeSent ? t.auth.resetConfirmBtn : t.auth.resetBtn}
+                  {t.auth.resetBtn}
                 </button>
               </form>
             )}
           </div>
-
-          <aside className="card" style={{ backgroundColor: "var(--bg-muted)", padding: "24px", display: "grid", gap: "14px" }}>
-            <h2 style={{ fontSize: "1.18rem", fontWeight: 800 }}>{t.auth.demoTitle}</h2>
-            <p style={{ fontSize: "0.88rem", color: "var(--text-secondary)" }}>{t.auth.demoDesc}</p>
-
-            <div style={{ display: "grid", gap: "10px" }}>
-              {DEMO_ACCOUNTS.map((acc) => (
-                <div
-                  key={acc.username}
-                  className="card"
-                  style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", padding: "14px" }}
-                >
-                  <div>
-                    <span className={`badge ${acc.roleKey === "super_admin" ? "badge-danger" : "badge-accent"}`}>
-                      {t.roles[acc.roleKey]}
-                    </span>
-                    <div style={{ fontWeight: 700, marginTop: "6px" }}>{acc.username}</div>
-                    <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                      {t.auth.password}: <code>{acc.pass}</code>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => handleDemoLogin(acc.username, acc.pass)}
-                  >
-                    {t.auth.useDemo}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </aside>
         </div>
       </div>
     </section>

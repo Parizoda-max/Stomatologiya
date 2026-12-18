@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { BRANCHES, INITIAL_DOCTORS } from "../data/clinicData";
 import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../context/I18nContext";
 import { clinicApi } from "../services/clinicApi";
@@ -12,9 +11,11 @@ export default function SuperAdminPage() {
   const [tab, setTab] = useState("overview");
   const [users, setUsers] = useState([]);
   const [userSearch, setUserSearch] = useState("");
-  const [appointments, setAppointments] = useState(() => clinicApi.getAppointments());
+  const [appointments, setAppointments] = useState([]);
+  const [branches, setBranches] = useState([]);
+  const [doctors, setDoctors] = useState([]);
   const [services, setServices] = useState([]);
-  const [auditLogs, setAuditLogs] = useState(() => clinicApi.getAuditLogs());
+  const [auditLogs, setAuditLogs] = useState([]);
   const [notice, setNotice] = useState("");
 
   const [newUser, setNewUser] = useState({
@@ -36,27 +37,46 @@ export default function SuperAdminPage() {
   });
 
   const reloadAdminData = async (query = userSearch) => {
-    const res = query ? await clinicApi.searchUser(query) : await clinicApi.getUsers();
-    if (res.success) setUsers(res.innerData);
-    setAppointments(clinicApi.getAppointments());
     try {
-      setServices(await clinicApi.getServices());
+      const [userResult, appointmentResult, branchResult, doctorResult, serviceResult, auditResult] =
+        await Promise.all([
+          query ? clinicApi.searchUser(query) : clinicApi.getUsers(),
+          clinicApi.getAppointments(),
+          clinicApi.getBranches(),
+          clinicApi.getDoctors(),
+          clinicApi.getServices(),
+          clinicApi.getAuditLogs(),
+        ]);
+      if (userResult.success) setUsers(userResult.innerData);
+      setAppointments(appointmentResult);
+      setBranches(branchResult);
+      setDoctors(doctorResult);
+      setServices(serviceResult);
+      setAuditLogs(auditResult);
+      setNotice("");
     } catch (error) {
       setNotice(error.message);
     }
-    setAuditLogs(clinicApi.getAuditLogs());
   };
 
   useEffect(() => {
     let active = true;
-    clinicApi.getUsers().then((res) => {
-      if (active && res.success) {
-        setUsers(res.innerData);
-      }
-    });
-    clinicApi.getServices()
-      .then((result) => {
-        if (active) setServices(result);
+    Promise.all([
+      clinicApi.getUsers(),
+      clinicApi.getAppointments(),
+      clinicApi.getBranches(),
+      clinicApi.getDoctors(),
+      clinicApi.getServices(),
+      clinicApi.getAuditLogs(),
+    ])
+      .then(([userResult, appointmentResult, branchResult, doctorResult, serviceResult, auditResult]) => {
+        if (!active) return;
+        setUsers(userResult.innerData);
+        setAppointments(appointmentResult);
+        setBranches(branchResult);
+        setDoctors(doctorResult);
+        setServices(serviceResult);
+        setAuditLogs(auditResult);
       })
       .catch((error) => {
         if (active) setNotice(error.message);
@@ -78,11 +98,17 @@ export default function SuperAdminPage() {
       setNotice(t.auth.passwordRule);
       return;
     }
-    const res = await clinicApi.postRegister(newUser);
-    setNotice(res.message);
-    if (res.success) {
+    try {
+      const result = await clinicApi.createUser(newUser);
+      if (!result.success) {
+        setNotice(result.message);
+        return;
+      }
+      setNotice("Foydalanuvchi yaratildi");
       setNewUser({ username: "", password: "", firstname: "", lastname: "", phone: "+998901234567", role: "patient" });
       await reloadAdminData();
+    } catch (error) {
+      setNotice(error.message);
     }
   };
 
@@ -221,7 +247,7 @@ export default function SuperAdminPage() {
               </div>
               <div className="card">
                 <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)" }}>{t.admin.kpi.branches}</div>
-                <div style={{ fontSize: "1.9rem", fontWeight: 800, color: "var(--accent)", marginTop: "4px" }}>{BRANCHES.length}</div>
+                <div style={{ fontSize: "1.9rem", fontWeight: 800, color: "var(--accent)", marginTop: "4px" }}>{branches.length}</div>
               </div>
               <div className="card">
                 <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)" }}>{t.admin.kpi.services}</div>
@@ -268,6 +294,7 @@ export default function SuperAdminPage() {
                   placeholder={t.auth.firstname}
                   value={newUser.firstname}
                   onChange={(e) => setNewUser({ ...newUser, firstname: e.target.value })}
+                  required
                 />
                 <input
                   type="text"
@@ -275,6 +302,7 @@ export default function SuperAdminPage() {
                   placeholder={t.auth.lastname}
                   value={newUser.lastname}
                   onChange={(e) => setNewUser({ ...newUser, lastname: e.target.value })}
+                  required
                 />
                 <button type="submit" className="btn btn-primary">
                   {t.admin.save}
@@ -370,7 +398,7 @@ export default function SuperAdminPage() {
               </thead>
               <tbody>
                 {appointments.map((apt) => {
-                  const doc = INITIAL_DOCTORS.find((d) => d.id === apt.doctorId);
+                  const doc = doctors.find((d) => d.id === apt.doctorId);
                   return (
                     <tr key={apt.id}>
                       <td>

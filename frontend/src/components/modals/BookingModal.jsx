@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BRANCHES, INITIAL_DOCTORS, LOWER_TEETH, UPPER_TEETH } from "../../data/clinicData";
+import { LOWER_TEETH, UPPER_TEETH } from "../../data/clinicData";
 import { useAuth } from "../../context/AuthContext";
 import { useI18n } from "../../context/I18nContext";
 import { clinicApi } from "../../services/clinicApi";
@@ -11,16 +11,19 @@ export default function BookingModal({ onClose, initialContext }) {
   const { lang, t } = useI18n();
   const { user } = useAuth();
   const [services, setServices] = useState([]);
+  const [branches, setBranches] = useState([]);
+  const [doctors, setDoctors] = useState([]);
+  const [appointments, setAppointments] = useState([]);
   const [servicesError, setServicesError] = useState("");
   const [today] = useState(getTodayIso);
 
   const [step, setStep] = useState(1);
-  const [branchId, setBranchId] = useState(initialContext?.branchId || BRANCHES[0].id);
+  const [branchId, setBranchId] = useState(initialContext?.branchId || "");
   const [serviceId, setServiceId] = useState(initialContext?.serviceId || "");
   const [toothNumber, setToothNumber] = useState(
     initialContext?.toothNumber ? String(initialContext.toothNumber) : ""
   );
-  const [doctorId, setDoctorId] = useState(initialContext?.doctorId || INITIAL_DOCTORS[0].id);
+  const [doctorId, setDoctorId] = useState(initialContext?.doctorId || "");
   const [date, setDate] = useState(today);
   const [slot, setSlot] = useState("");
   const [patientName, setPatientName] = useState(
@@ -41,11 +44,24 @@ export default function BookingModal({ onClose, initialContext }) {
 
   useEffect(() => {
     let active = true;
-    clinicApi.getServices()
-      .then((result) => {
+    Promise.all([clinicApi.getServices(), clinicApi.getBranches(), clinicApi.getDoctors()])
+      .then(([result, branchResult, doctorResult]) => {
         if (!active) return;
         setServices(result);
-        setServiceId((current) => current || initialContext?.serviceId || result[0]?.id || "");
+        setBranches(branchResult);
+        setDoctors(doctorResult);
+        const selectedBranchId = branchId || initialContext?.branchId || branchResult[0]?.id || "";
+        setBranchId(selectedBranchId);
+        const selectedDoctor = doctorResult.find(
+          (doctor) => doctor.id === doctorId && doctor.branchId === selectedBranchId
+        ) || doctorResult.find((doctor) => doctor.id === initialContext?.doctorId && doctor.branchId === selectedBranchId)
+          || doctorResult.find((doctor) => doctor.branchId === selectedBranchId);
+        setDoctorId(selectedDoctor?.id || "");
+        const selectedService = result.find(
+          (service) => service.id === (serviceId || initialContext?.serviceId) &&
+            service.branches.includes(selectedBranchId)
+        ) || result.find((service) => service.branches.includes(selectedBranchId));
+        setServiceId(selectedService?.id || "");
       })
       .catch((error) => {
         if (active) setServicesError(error.message);
@@ -53,19 +69,34 @@ export default function BookingModal({ onClose, initialContext }) {
     return () => {
       active = false;
     };
-  }, [initialContext?.serviceId]);
+  }, [branchId, doctorId, initialContext?.branchId, initialContext?.doctorId, initialContext?.serviceId, serviceId]);
 
-  const branchDoctors = INITIAL_DOCTORS.filter((d) => d.branchId === branchId);
-  const activeDoctor = INITIAL_DOCTORS.find((d) => d.id === doctorId) || branchDoctors[0] || INITIAL_DOCTORS[0];
-  const bookedSlots = clinicApi
-    .getAppointments()
-    .filter((a) => a.status !== "cancelled" && a.doctorId === activeDoctor.id && a.date === date)
+  useEffect(() => {
+    if (!doctorId || !date) return undefined;
+    let active = true;
+    clinicApi.getAppointments({ doctorId, date })
+      .then((result) => {
+        if (active) setAppointments(result);
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [doctorId, date]);
+
+  const branchDoctors = doctors.filter((d) => d.branchId === branchId);
+  const activeDoctor = branchDoctors.find((d) => d.id === doctorId) || branchDoctors[0] || null;
+  const branchServices = services.filter((service) => service.branches.includes(branchId));
+  const bookedSlots = appointments
+    .filter((a) => a.status !== "cancelled" && a.doctorId === activeDoctor?.id && a.date === date)
     .map((a) => a.slot);
 
   const handleConfirm = async (e) => {
     e.preventDefault();
     setError("");
-    if (!patientName.trim() || !isValidPhone(patientPhone) || !slot) {
+    if (!patientName.trim() || !isValidPhone(patientPhone) || !slot || !activeDoctor || !serviceId) {
       setError(t.booking.requiredError);
       return;
     }
@@ -76,7 +107,7 @@ export default function BookingModal({ onClose, initialContext }) {
       patientPhone: patientPhone.trim(),
       branchId,
       serviceId,
-      doctorId: activeDoctor.id,
+      doctorId: activeDoctor?.id,
       toothNumber: toothNumber ? Number(toothNumber) : null,
       date,
       slot,
@@ -111,7 +142,7 @@ export default function BookingModal({ onClose, initialContext }) {
             </div>
             <div className="card" style={{ backgroundColor: "var(--bg-muted)" }}>
               <div><strong>ID:</strong> {created.id}</div>
-              <div><strong>{t.booking.doctor}:</strong> {activeDoctor.name}</div>
+              <div><strong>{t.booking.doctor}:</strong> {activeDoctor?.name || created.doctorId}</div>
               <div><strong>{t.booking.date}:</strong> {created.date} — {created.slot}</div>
               {created.toothNumber && <div><strong>{t.services.selectedTooth}:</strong> #{created.toothNumber}</div>}
             </div>
@@ -142,11 +173,14 @@ export default function BookingModal({ onClose, initialContext }) {
                     onChange={(e) => {
                       const nextBranch = e.target.value;
                       setBranchId(nextBranch);
-                      const firstDoc = INITIAL_DOCTORS.find((d) => d.branchId === nextBranch);
-                      if (firstDoc) setDoctorId(firstDoc.id);
+                      const firstDoc = doctors.find((d) => d.branchId === nextBranch);
+                      setDoctorId(firstDoc?.id || "");
+                      const firstService = services.find((service) => service.branches.includes(nextBranch));
+                      setServiceId(firstService?.id || "");
+                      setSlot("");
                     }}
                   >
-                    {BRANCHES.map((b) => (
+                    {branches.map((b) => (
                       <option key={b.id} value={b.id}>{b.name[lang]}</option>
                     ))}
                   </select>
@@ -155,7 +189,7 @@ export default function BookingModal({ onClose, initialContext }) {
                 <label className="field">
                   <span className="field-label">{t.booking.service}</span>
                   <select className="select" value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
-                    {services.map((s) => (
+                    {branchServices.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.title[lang]} ({formatPrice(s.price, lang)} {t.services.currency})
                       </option>
@@ -177,7 +211,7 @@ export default function BookingModal({ onClose, initialContext }) {
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={!serviceId || Boolean(servicesError)}
+                    disabled={!serviceId || !branchServices.length || !branchDoctors.length || Boolean(servicesError)}
                     onClick={() => setStep(2)}
                   >
                     {t.booking.next}
@@ -188,17 +222,22 @@ export default function BookingModal({ onClose, initialContext }) {
 
             {step === 2 && (
               <div className="form-grid">
+                {!branchDoctors.length && (
+                  <div className="alert alert-info" role="status">
+                    {t.doctors.noDoctors}
+                  </div>
+                )}
                 <label className="field">
                   <span className="field-label">{t.booking.doctor}</span>
                   <select
                     className="select"
-                    value={activeDoctor.id}
+                    value={activeDoctor?.id || ""}
                     onChange={(e) => {
                       setDoctorId(e.target.value);
                       setSlot("");
                     }}
                   >
-                    {(branchDoctors.length ? branchDoctors : INITIAL_DOCTORS).map((d) => (
+                    {branchDoctors.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.name} — {d.specialty[lang]}
                       </option>
@@ -223,7 +262,7 @@ export default function BookingModal({ onClose, initialContext }) {
                 <div className="field">
                   <span className="field-label">{t.booking.slot}</span>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                    {activeDoctor.slots.map((s) => {
+                    {(activeDoctor?.slots || []).map((s) => {
                       const isTaken = bookedSlots.includes(s);
                       return (
                         <button
@@ -247,7 +286,7 @@ export default function BookingModal({ onClose, initialContext }) {
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={!slot}
+                    disabled={!slot || !activeDoctor}
                     onClick={() => setStep(3)}
                   >
                     {t.booking.next}

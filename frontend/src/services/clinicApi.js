@@ -1,67 +1,75 @@
-import { BRANCHES, INITIAL_DOCTORS } from "../data/clinicData";
-
 const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:3333/api").replace(/\/$/, "");
+const SESSION_KEY = "smilenetwork_v1_session";
 
-const STORAGE_KEYS = {
-  users: "smilenetwork_v1_users",
-  appointments: "smilenetwork_v1_appointments",
-  audit: "smilenetwork_v1_audit",
-  session: "smilenetwork_v1_session",
-};
-
-function hashDemoSecret(raw) {
-  let hash = 2166136261;
-  const input = `sn_salt_${raw}`;
-  for (let i = 0; i < input.length; i += 1) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return `h_${(hash >>> 0).toString(16)}`;
-}
-
-function sanitizeUser(user) {
-  if (!user) return null;
-  const { passwordHash: _ignored, ...safe } = user;
-  return safe;
-}
-
-function readStore(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeStore(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
-}
-
-async function requestApi(path, options) {
+async function requestApi(path, options = {}) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
-      ...options?.headers,
+      ...options.headers,
     },
   });
   const body = await response.text();
-  if (!response.ok) {
-    throw new Error(body || `API request failed (${response.status})`);
+  let result = null;
+  if (body) {
+    try {
+      result = JSON.parse(body);
+    } catch {
+      result = body;
+    }
   }
-  return body ? JSON.parse(body) : null;
+  if (!response.ok) {
+    const message = typeof result === "string" ? result : result?.message;
+    const error = new Error(message || `API request failed (${response.status})`);
+    error.status = response.status;
+    throw error;
+  }
+  return result;
 }
 
-function mapApiService(service) {
+function jsonBody(value) {
+  return { headers: { "Content-Type": "application/json" }, body: JSON.stringify(value) };
+}
+
+function mapUser(user) {
+  if (!user) return null;
+  return { ...user, _id: user.id ?? user._id };
+}
+
+function mapBranch(branch) {
   return {
-    id: service.id,
-    category: service.category,
-    branches: (service.branches || [])
-      .map((branch) => BRANCHES.find((item) => item.code === branch.code)?.id)
-      .filter(Boolean),
-    price: service.price,
-    durationMin: service.durationMin,
+    ...branch,
+    id: String(branch.id),
+    name: { uz: branch.nameUz, ru: branch.nameRu, en: branch.nameEn },
+    address: { uz: branch.addressUz, ru: branch.addressRu, en: branch.addressEn },
+    equipment: branch.equipment || [],
+  };
+}
+
+function mapDoctor(doctor) {
+  const account = doctor.user || {};
+  const fullName = [account.firstname, account.lastname].filter(Boolean).join(" ");
+  return {
+    ...doctor,
+    id: String(doctor.id),
+    userId: doctor.userId == null ? undefined : String(doctor.userId),
+    branchId: String(doctor.branchId),
+    name: fullName ? `Dr. ${fullName}` : account.username || "",
+    specialty: {
+      uz: doctor.specialtyUz,
+      ru: doctor.specialtyRu,
+      en: doctor.specialtyEn,
+    },
+    languages: doctor.languages || [],
+    slots: doctor.slots || [],
+  };
+}
+
+function mapService(service) {
+  return {
+    ...service,
+    id: String(service.id),
+    branches: (service.branches || []).map((branch) => String(branch.id)),
     title: { uz: service.titleUz, ru: service.titleRu, en: service.titleEn },
     desc: { uz: service.descUz || "", ru: service.descRu || "", en: service.descEn || "" },
     warranty: {
@@ -73,7 +81,32 @@ function mapApiService(service) {
   };
 }
 
-function toApiService(serviceData, branchIds) {
+function mapAppointment(appointment) {
+  return {
+    ...appointment,
+    id: String(appointment.id),
+    userId: appointment.userId == null ? null : String(appointment.userId),
+    branchId: String(appointment.branchId),
+    serviceId: String(appointment.serviceId),
+    doctorId: String(appointment.doctorId),
+    patient: mapUser(appointment.patient),
+    doctor: appointment.doctor ? mapDoctor(appointment.doctor) : undefined,
+    branch: appointment.branch ? mapBranch(appointment.branch) : undefined,
+    service: appointment.service ? mapService(appointment.service) : undefined,
+    createdAt: appointment.createdAt,
+  };
+}
+
+function mapAuditLog(log) {
+  return {
+    ...log,
+    id: String(log.id),
+    actorId: log.actorId == null ? null : String(log.actorId),
+    timestamp: log.createdAt,
+  };
+}
+
+function servicePayload(serviceData, branchIds) {
   const title = serviceData.title || {};
   const desc = serviceData.desc || {};
   const warranty = serviceData.warranty || {};
@@ -91,301 +124,202 @@ function toApiService(serviceData, branchIds) {
     warrantyRu: serviceData.warrantyRu || warranty.ru || "",
     warrantyEn: serviceData.warrantyEn || warranty.en || "",
     protocol: serviceData.protocol || {},
-    branchIds,
+    branchIds: branchIds.map(Number),
   };
 }
 
-function ensureSeeded() {
-  const existingUsers = readStore(STORAGE_KEYS.users, null);
-  if (!existingUsers || existingUsers.length === 0) {
-    const seedUsers = [
-      {
-        _id: "usr-super-1",
-        username: "superadmin",
-        passwordHash: hashDemoSecret("Admin123!"),
-        firstname: "Akmal",
-        lastname: "Sultonov",
-        birthday: "1988-05-14",
-        gender: "male",
-        address: "Toshkent, Chilonzor 9",
-        phone: "+998901112233",
-        role: "super_admin",
-        isBlocked: false,
-        avatar: "",
-        createdAt: "2026-01-10T09:00:00.000Z",
-      },
-      {
-        _id: "usr-doc-1",
-        username: "dr.azimov",
-        passwordHash: hashDemoSecret("Doctor123!"),
-        firstname: "Jasur",
-        lastname: "Azimov",
-        birthday: "1986-09-21",
-        gender: "male",
-        address: "Toshkent, Yunusobod 4",
-        phone: "+998902223344",
-        role: "doctor",
-        isBlocked: false,
-        avatar: "",
-        createdAt: "2026-02-01T10:00:00.000Z",
-      },
-      {
-        _id: "usr-pat-1",
-        username: "dilnoza",
-        passwordHash: hashDemoSecret("Patient123!"),
-        firstname: "Dilnoza",
-        lastname: "Karimova",
-        birthday: "1996-03-11",
-        gender: "female",
-        address: "Toshkent, Mirzo Ulug'bek",
-        phone: "+998903334455",
-        role: "patient",
-        isBlocked: false,
-        avatar: "",
-        createdAt: "2026-03-12T12:00:00.000Z",
-      },
-    ];
-    writeStore(STORAGE_KEYS.users, seedUsers);
-  }
-
-  if (!readStore(STORAGE_KEYS.appointments, null)) {
-    const today = new Date().toISOString().slice(0, 10);
-    writeStore(STORAGE_KEYS.appointments, [
-      {
-        id: "apt-1001",
-        userId: "usr-pat-1",
-        patientName: "Dilnoza Karimova",
-        patientPhone: "+998903334455",
-        branchId: "br-chilonzor",
-        serviceId: "srv-caries-endo",
-        doctorId: "doc-azimov",
-        toothNumber: 16,
-        date: today,
-        slot: "11:00",
-        notes: "Sovuq ichimlikka sezuvchanlik",
-        status: "confirmed",
-        createdAt: new Date().toISOString(),
-      },
-    ]);
-  }
-
-  if (!readStore(STORAGE_KEYS.audit, null)) {
-    writeStore(STORAGE_KEYS.audit, [
-      {
-        id: "aud-1",
-        actor: "superadmin",
-        action: "SYSTEM_SEED",
-        target: "SmileNetwork Pro",
-        timestamp: new Date().toISOString(),
-      },
-    ]);
-  }
+function branchPayload(branch) {
+  return {
+    code: branch.code,
+    nameUz: branch.nameUz || branch.name?.uz || "",
+    nameRu: branch.nameRu || branch.name?.ru || "",
+    nameEn: branch.nameEn || branch.name?.en || "",
+    addressUz: branch.addressUz || branch.address?.uz || "",
+    addressRu: branch.addressRu || branch.address?.ru || "",
+    addressEn: branch.addressEn || branch.address?.en || "",
+    hours: branch.hours || "",
+    phone: branch.phone || "",
+    is247: Boolean(branch.is247),
+    equipment: branch.equipment || [],
+  };
 }
 
-ensureSeeded();
-
-function addAudit(actor, action, target) {
-  const logs = readStore(STORAGE_KEYS.audit, []);
-  logs.unshift({
-    id: `aud-${Date.now()}`,
-    actor: actor || "system",
-    action,
-    target,
-    timestamp: new Date().toISOString(),
-  });
-  writeStore(STORAGE_KEYS.audit, logs.slice(0, 100));
+function doctorPayload(doctor) {
+  return {
+    userId: Number(doctor.userId),
+    branchId: Number(doctor.branchId),
+    license: doctor.license,
+    experience: Number(doctor.experience) || 0,
+    rating: Number(doctor.rating) || 0,
+    languages: doctor.languages || [],
+    specialtyUz: doctor.specialtyUz || doctor.specialty?.uz || "",
+    specialtyRu: doctor.specialtyRu || doctor.specialty?.ru || "",
+    specialtyEn: doctor.specialtyEn || doctor.specialty?.en || "",
+    slots: doctor.slots || [],
+  };
 }
 
 export const clinicApi = {
   async postRegister(payload) {
-    ensureSeeded();
-    const users = readStore(STORAGE_KEYS.users, []);
-    const cleanUsername = String(payload.username || "").trim().toLowerCase();
-    if (users.some((u) => u.username.toLowerCase() === cleanUsername)) {
-      return {
-        success: false,
-        status: 400,
-        message: "Bu nom bilan ro'yxatdan o'tgan foydalanuvchi mavjud",
-      };
+    try {
+      const result = await requestApi("/auth/register", {
+        method: "POST",
+        ...jsonBody(payload),
+      });
+      return { success: true, status: 201, ...result, user: mapUser(result.user) };
+    } catch (error) {
+      return { success: false, status: error.status, message: error.message };
     }
-
-    const newUser = {
-      _id: `usr-${Date.now()}`,
-      username: payload.username.trim(),
-      passwordHash: hashDemoSecret(payload.password),
-      firstname: (payload.firstname || "").trim(),
-      lastname: (payload.lastname || "").trim(),
-      birthday: payload.birthday || "",
-      gender: payload.gender || "male",
-      address: (payload.address || "").trim(),
-      phone: (payload.phone || "").trim(),
-      role: payload.role && ["patient", "doctor", "admin", "super_admin"].includes(payload.role)
-        ? payload.role
-        : "patient",
-      isBlocked: false,
-      avatar: "",
-      createdAt: new Date().toISOString(),
-    };
-
-    users.push(newUser);
-    writeStore(STORAGE_KEYS.users, users);
-    addAudit(newUser.username, "USER_REGISTER", newUser.username);
-    return {
-      success: true,
-      status: 201,
-      message: "Ro'yxatdan o'tish muvaffaqiyatli yakunlandi",
-      user: sanitizeUser(newUser),
-    };
   },
 
-  async postLogin({ username, password }) {
-    ensureSeeded();
-    const users = readStore(STORAGE_KEYS.users, []);
-    const target = users.find(
-      (u) => u.username.toLowerCase() === String(username || "").trim().toLowerCase()
-    );
-
-    if (!target || target.passwordHash !== hashDemoSecret(password)) {
-      return {
-        success: false,
-        status: 401,
-        message: "Username or password is invalid!",
-      };
+  async postLogin(credentials) {
+    try {
+      const result = await requestApi("/auth/login", {
+        method: "POST",
+        ...jsonBody(credentials),
+      });
+      return { success: true, status: 200, ...result, user: mapUser(result.user) };
+    } catch (error) {
+      return { success: false, status: error.status, message: error.message };
     }
-    if (target.isBlocked) {
-      return {
-        success: false,
-        status: 403,
-        message: "Account is blocked by Super Admin.",
-      };
-    }
-
-    const token = btoa(
-      JSON.stringify({ id: target._id, username: target.username, role: target.role, iat: Date.now() })
-    );
-    return {
-      success: true,
-      status: 200,
-      message: "Token",
-      token,
-      user: sanitizeUser(target),
-    };
   },
 
-  async resetPasswordDemo({ username, code, newPassword }) {
-    ensureSeeded();
-    if (String(code).trim() !== "123456") {
-      return { success: false, message: "Tasdiqlash kodi noto'g'ri (demo: 123456)" };
-    }
-    const users = readStore(STORAGE_KEYS.users, []);
-    const idx = users.findIndex(
-      (u) => u.username.toLowerCase() === String(username || "").trim().toLowerCase()
-    );
-    if (idx === -1) {
-      return { success: false, message: "User not found" };
-    }
+  async postSignOut() {
+    return { success: true };
+  },
 
-    users[idx].passwordHash = hashDemoSecret(newPassword);
-    writeStore(STORAGE_KEYS.users, users);
-    addAudit(users[idx].username, "PASSWORD_RESET", users[idx].username);
-    return { success: true, message: "Password updated successfully" };
+  async resetPasswordDemo() {
+    return {
+      success: false,
+      message: "Parolni tiklash uchun serverda tasdiqlash xizmati sozlanmagan.",
+    };
   },
 
   async getUsers() {
-    ensureSeeded();
-    const users = readStore(STORAGE_KEYS.users, []);
-    return {
-      success: true,
-      innerData: users.map(sanitizeUser),
-    };
+    const users = await requestApi("/users");
+    return { success: true, innerData: users.map(mapUser) };
+  },
+
+  async getUser(id) {
+    return mapUser(await requestApi(`/users/${id}`));
   },
 
   async searchUser(query) {
-    ensureSeeded();
-    const q = String(query || "").trim().toLowerCase();
-    const users = readStore(STORAGE_KEYS.users, []);
-    if (!q) return { success: true, innerData: users.map(sanitizeUser) };
-    const filtered = users.filter(
-      (u) =>
-        u.username.toLowerCase().includes(q) ||
-        (u.firstname || "").toLowerCase().includes(q) ||
-        (u.lastname || "").toLowerCase().includes(q)
-    );
-    return { success: true, innerData: filtered.map(sanitizeUser) };
+    const users = query
+      ? await requestApi(`/users/search?query=${encodeURIComponent(query)}`)
+      : await requestApi("/users");
+    return { success: true, innerData: users.map(mapUser) };
   },
 
-  async updateUser(id, updates, actorUsername = "user") {
-    ensureSeeded();
-    const users = readStore(STORAGE_KEYS.users, []);
-    const idx = users.findIndex((u) => u._id === id);
-    if (idx === -1) {
-      return { success: false, status: 404, message: "User not found" };
+  async createUser(payload) {
+    try {
+      const result = await requestApi("/users", { method: "POST", ...jsonBody(payload) });
+      return { success: true, status: 201, user: mapUser(result) };
+    } catch (error) {
+      return { success: false, status: error.status, message: error.message };
     }
-
-    const current = users[idx];
-    if (updates.currentPassword !== undefined) {
-      if (current.passwordHash !== hashDemoSecret(updates.currentPassword)) {
-        return { success: false, status: 400, message: "Joriy parol noto'g'ri / Current password invalid" };
-      }
-    }
-
-    if (updates.username && updates.username.trim().toLowerCase() !== current.username.toLowerCase()) {
-      const taken = users.some(
-        (u) => u._id !== id && u.username.toLowerCase() === updates.username.trim().toLowerCase()
-      );
-      if (taken) {
-        return { success: false, status: 400, message: "Username already exists" };
-      }
-    }
-
-    const nextUser = {
-      ...current,
-      ...(updates.username !== undefined ? { username: updates.username.trim() } : {}),
-      ...(updates.firstname !== undefined ? { firstname: updates.firstname.trim() } : {}),
-      ...(updates.lastname !== undefined ? { lastname: updates.lastname.trim() } : {}),
-      ...(updates.phone !== undefined ? { phone: updates.phone.trim() } : {}),
-      ...(updates.address !== undefined ? { address: updates.address.trim() } : {}),
-      ...(updates.birthday !== undefined ? { birthday: updates.birthday } : {}),
-      ...(updates.gender !== undefined ? { gender: updates.gender } : {}),
-      ...(updates.avatar !== undefined ? { avatar: updates.avatar } : {}),
-      ...(updates.role !== undefined ? { role: updates.role } : {}),
-      ...(updates.isBlocked !== undefined ? { isBlocked: updates.isBlocked } : {}),
-      ...(updates.password ? { passwordHash: hashDemoSecret(updates.password) } : {}),
-    };
-
-    users[idx] = nextUser;
-    writeStore(STORAGE_KEYS.users, users);
-    addAudit(actorUsername, "USER_UPDATE", nextUser.username);
-    return { success: true, status: 200, message: "User updated successfully", user: sanitizeUser(nextUser) };
   },
 
-  async deleteUserById(id, actorId, actorUsername) {
-    ensureSeeded();
-    if (id === actorId) {
+  async updateUser(id, updates) {
+    const payload = { ...updates };
+    delete payload.currentPassword;
+    for (const field of ["birthday", "gender", "address", "phone", "avatar"]) {
+      if (payload[field] === "") payload[field] = null;
+    }
+    if (typeof payload.username === "string") payload.username = payload.username.trim();
+    if (updates.currentPassword) {
+      const session = clinicApi.getSessionAny();
+      const verification = await clinicApi.postLogin({
+        username: session?.user?.username || "",
+        password: updates.currentPassword,
+      });
+      if (!verification.success) {
+        return { success: false, status: verification.status, message: verification.message };
+      }
+    }
+    try {
+      const result = await requestApi(`/users/${id}`, {
+        method: "PUT",
+        ...jsonBody(payload),
+      });
+      return { success: true, status: 200, user: mapUser(result) };
+    } catch (error) {
+      return { success: false, status: error.status, message: error.message };
+    }
+  },
+
+  async deleteUserById(id, actorId) {
+    if (String(id) === String(actorId)) {
       return { success: false, status: 403, message: "Cannot delete active Super Admin" };
     }
-    const users = readStore(STORAGE_KEYS.users, []);
-    const target = users.find((u) => u._id === id);
-    if (!target) return { success: false, status: 404, message: "User not found" };
-    writeStore(
-      STORAGE_KEYS.users,
-      users.filter((u) => u._id !== id)
-    );
-    addAudit(actorUsername, "USER_DELETE", target.username);
-    return { success: true, message: "User deleted successfully" };
+    try {
+      await requestApi(`/users/${id}`, { method: "DELETE" });
+      return { success: true };
+    } catch (error) {
+      return { success: false, status: error.status, message: error.message };
+    }
   },
 
-  getBranches() {
-    return BRANCHES;
+  async getBranches() {
+    return (await requestApi("/branches")).map(mapBranch);
   },
 
-  getDoctors() {
-    return INITIAL_DOCTORS;
+  async getBranch(id) {
+    return mapBranch(await requestApi(`/branches/${id}`));
+  },
+
+  async createBranch(branch) {
+    return mapBranch(await requestApi("/branches", { method: "POST", ...jsonBody(branchPayload(branch)) }));
+  },
+
+  async updateBranch(id, branch) {
+    return mapBranch(await requestApi(`/branches/${id}`, { method: "PUT", ...jsonBody(branchPayload(branch)) }));
+  },
+
+  async deleteBranch(id) {
+    await requestApi(`/branches/${id}`, { method: "DELETE" });
+    return { success: true };
+  },
+
+  async searchBranches(query) {
+    return (await requestApi(`/branches/search?query=${encodeURIComponent(query)}`)).map(mapBranch);
+  },
+
+  async getDoctors() {
+    return (await requestApi("/doctors")).map(mapDoctor);
+  },
+
+  async getDoctor(id) {
+    return mapDoctor(await requestApi(`/doctors/${id}`));
+  },
+
+  async createDoctor(doctor) {
+    return mapDoctor(await requestApi("/doctors", { method: "POST", ...jsonBody(doctorPayload(doctor)) }));
+  },
+
+  async updateDoctor(id, doctor) {
+    return mapDoctor(await requestApi(`/doctors/${id}`, { method: "PUT", ...jsonBody(doctorPayload(doctor)) }));
+  },
+
+  async deleteDoctor(id) {
+    await requestApi(`/doctors/${id}`, { method: "DELETE" });
+    return { success: true };
+  },
+
+  async searchDoctors(query) {
+    return (await requestApi(`/doctors/search?query=${encodeURIComponent(query)}`)).map(mapDoctor);
   },
 
   async getServices() {
-    const services = await requestApi("/services");
-    return services.map(mapApiService);
+    return (await requestApi("/services")).map(mapService);
+  },
+
+  async getService(id) {
+    return mapService(await requestApi(`/services/${id}`));
+  },
+
+  async searchServices(query) {
+    return (await requestApi(`/services/search?query=${encodeURIComponent(query)}`)).map(mapService);
   },
 
   async saveService(serviceData) {
@@ -393,13 +327,13 @@ export const clinicApi = {
     if (!branches.length) {
       throw new Error("Cannot save service: no branches are configured in the database.");
     }
-    const payload = toApiService(serviceData, branches.map((branch) => branch.id));
+    const payload = servicePayload(serviceData, branches.map((branch) => branch.id));
     const path = serviceData.id ? `/services/${serviceData.id}` : "/services";
     const result = await requestApi(path, {
       method: serviceData.id ? "PUT" : "POST",
-      body: JSON.stringify(payload),
+      ...jsonBody(payload),
     });
-    return { success: true, service: mapApiService(result) };
+    return { success: true, service: mapService(result) };
   },
 
   async deleteService(id) {
@@ -407,80 +341,118 @@ export const clinicApi = {
     return { success: true };
   },
 
-  getAppointments() {
-    ensureSeeded();
-    return readStore(STORAGE_KEYS.appointments, []);
+  async getAppointments(filters = {}) {
+    const query = new URLSearchParams(
+      Object.entries(filters).filter(([, value]) => value != null && value !== "")
+    ).toString();
+    const appointments = await requestApi(`/appointments${query ? `?${query}` : ""}`);
+    return appointments.map(mapAppointment);
+  },
+
+  async getAppointment(id) {
+    return mapAppointment(await requestApi(`/appointments/${id}`));
   },
 
   async createAppointment(payload) {
-    ensureSeeded();
-    const list = readStore(STORAGE_KEYS.appointments, []);
-    const conflict = list.some(
-      (a) =>
-        a.status !== "cancelled" &&
-        a.doctorId === payload.doctorId &&
-        a.date === payload.date &&
-        a.slot === payload.slot
-    );
-
-    if (conflict) {
-      return { success: false, status: 409, message: "Slot already booked" };
+    try {
+      const result = await requestApi("/appointments", {
+        method: "POST",
+        ...jsonBody({
+          ...payload,
+          userId: payload.userId && payload.userId !== "guest" ? Number(payload.userId) : null,
+          branchId: Number(payload.branchId),
+          serviceId: Number(payload.serviceId),
+          doctorId: Number(payload.doctorId),
+        }),
+      });
+      return { success: true, status: 201, appointment: mapAppointment(result) };
+    } catch (error) {
+      return { success: false, status: error.status, message: error.message };
     }
-
-    const record = {
-      id: `apt-${Date.now()}`,
-      ...payload,
-      status: "pending",
-      createdAt: new Date().toISOString(),
-    };
-    list.unshift(record);
-    writeStore(STORAGE_KEYS.appointments, list);
-    addAudit(payload.patientName, "APPOINTMENT_CREATE", `${payload.doctorId} ${payload.date} ${payload.slot}`);
-    return { success: true, status: 201, appointment: record };
   },
 
-  async updateAppointmentStatus(id, status, actorUsername) {
-    const list = readStore(STORAGE_KEYS.appointments, []);
-    const idx = list.findIndex((a) => a.id === id);
-    if (idx === -1) {
-      return { success: false, status: 404, message: "Appointment not found" };
+  async updateAppointmentStatus(id, status) {
+    try {
+      const result = await requestApi(`/appointments/${id}/status`, {
+        method: "PATCH",
+        ...jsonBody({ status }),
+      });
+      return {
+        success: true,
+        appointment: mapAppointment(result),
+        appointments: await clinicApi.getAppointments(),
+      };
+    } catch (error) {
+      return { success: false, status: error.status, message: error.message };
     }
-
-    list[idx].status = status;
-    writeStore(STORAGE_KEYS.appointments, list);
-    addAudit(actorUsername, `APPOINTMENT_${status.toUpperCase()}`, id);
-    return { success: true, appointments: list };
   },
 
-  getAuditLogs() {
-    ensureSeeded();
-    return readStore(STORAGE_KEYS.audit, []);
+  async updateAppointment(id, updates) {
+    return mapAppointment(await requestApi(`/appointments/${id}`, {
+      method: "PUT",
+      ...jsonBody(updates),
+    }));
+  },
+
+  async cancelAppointment(id) {
+    return mapAppointment(await requestApi(`/appointments/${id}/cancel`, { method: "PATCH" }));
+  },
+
+  async deleteAppointment(id) {
+    await requestApi(`/appointments/${id}`, { method: "DELETE" });
+    return { success: true };
+  },
+
+  async getAuditLogs() {
+    return (await requestApi("/audit")).map(mapAuditLog);
+  },
+
+  async getAuditLog(id) {
+    return mapAuditLog(await requestApi(`/audit/${id}`));
+  },
+
+  async searchAuditLogs(query) {
+    return (await requestApi(`/audit/search?query=${encodeURIComponent(query)}`)).map(mapAuditLog);
+  },
+
+  async createAuditLog(log) {
+    return mapAuditLog(await requestApi("/audit", { method: "POST", ...jsonBody(log) }));
   },
 
   getSavedSession() {
-    return readStore(STORAGE_KEYS.session, null);
+    try {
+      const saved = localStorage.getItem(SESSION_KEY);
+      const session = saved ? JSON.parse(saved) : null;
+      if (session?.token?.split(".").length === 3) return session;
+      localStorage.removeItem(SESSION_KEY);
+      return null;
+    } catch {
+      return null;
+    }
   },
 
   saveSession(sessionData, remember = true) {
     if (!sessionData) {
-      localStorage.removeItem(STORAGE_KEYS.session);
-      sessionStorage.removeItem(STORAGE_KEYS.session);
+      localStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_KEY);
       return;
     }
     if (remember) {
-      localStorage.setItem(STORAGE_KEYS.session, JSON.stringify(sessionData));
+      localStorage.setItem(SESSION_KEY, JSON.stringify(sessionData));
+      sessionStorage.removeItem(SESSION_KEY);
     } else {
-      sessionStorage.setItem(STORAGE_KEYS.session, JSON.stringify(sessionData));
-      localStorage.removeItem(STORAGE_KEYS.session);
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(sessionData));
+      localStorage.removeItem(SESSION_KEY);
     }
   },
 
   getSessionAny() {
     try {
-      const local = localStorage.getItem(STORAGE_KEYS.session);
-      if (local) return JSON.parse(local);
-      const sess = sessionStorage.getItem(STORAGE_KEYS.session);
-      if (sess) return JSON.parse(sess);
+      const saved = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
+      const session = saved ? JSON.parse(saved) : null;
+      if (session?.token?.split(".").length === 3) return session;
+      localStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_KEY);
       return null;
     } catch {
       return null;

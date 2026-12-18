@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { BRANCHES, INITIAL_DOCTORS } from "../data/clinicData";
 import { useI18n } from "../context/I18nContext";
 import { clinicApi } from "../services/clinicApi";
 import { formatPrice } from "../utils/validators";
@@ -9,13 +8,18 @@ export default function HomePage({ onOpenBooking, onOpenSos }) {
   const { lang, t } = useI18n();
   const [activeBranch, setActiveBranch] = useState("all");
   const [services, setServices] = useState([]);
+  const [branches, setBranches] = useState([]);
+  const [doctors, setDoctors] = useState([]);
   const [servicesError, setServicesError] = useState("");
 
   useEffect(() => {
     let active = true;
-    clinicApi.getServices()
-      .then((result) => {
-        if (active) setServices(result);
+    Promise.all([clinicApi.getServices(), clinicApi.getBranches(), clinicApi.getDoctors()])
+      .then(([serviceResult, branchResult, doctorResult]) => {
+        if (!active) return;
+        setServices(serviceResult);
+        setBranches(branchResult);
+        setDoctors(doctorResult);
       })
       .catch((error) => {
         if (active) setServicesError(error.message);
@@ -32,8 +36,8 @@ export default function HomePage({ onOpenBooking, onOpenSos }) {
 
   const filteredDoctors =
     activeBranch === "all"
-      ? INITIAL_DOCTORS.slice(0, 3)
-      : INITIAL_DOCTORS.filter((d) => d.branchId === activeBranch).slice(0, 3);
+      ? doctors.slice(0, 3)
+      : doctors.filter((d) => d.branchId === activeBranch).slice(0, 3);
 
   return (
     <div className="anim-fade-up">
@@ -92,7 +96,7 @@ export default function HomePage({ onOpenBooking, onOpenSos }) {
 
             <div className="grid-2" style={{ gap: "10px" }}>
               <div className="card" style={{ padding: "12px" }}>
-                <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--accent)" }}>4</div>
+                <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--accent)" }}>{branches.length}</div>
                 <div style={{ fontSize: "0.8rem", color: "var(--text-secondary)" }}>{t.home.stats.branches}</div>
               </div>
               <div className="card" style={{ padding: "12px" }}>
@@ -129,7 +133,7 @@ export default function HomePage({ onOpenBooking, onOpenSos }) {
             >
               {t.home.allBranches}
             </button>
-            {BRANCHES.map((b) => (
+            {branches.map((b) => (
               <button
                 key={b.id}
                 type="button"
@@ -196,7 +200,7 @@ export default function HomePage({ onOpenBooking, onOpenSos }) {
           </div>
           <div className="grid-3">
             {filteredDoctors.map((doc) => {
-              const branch = BRANCHES.find((b) => b.id === doc.branchId);
+              const branch = branches.find((b) => b.id === doc.branchId);
               return (
                 <article key={doc.id} className="card card-interactive" style={{ display: "grid", gap: "10px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: "8px" }}>

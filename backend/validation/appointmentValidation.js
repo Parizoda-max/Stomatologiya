@@ -11,7 +11,7 @@ const validateAppointment = (appointment) => {
     toothNumber: Joi.number().integer().allow(null),
     date: Joi.date().required(),
     slot: Joi.string().required(),
-    notes: Joi.string(),
+    notes: Joi.string().allow(""),
   });
 
   return schema.validate(appointment);
@@ -28,7 +28,7 @@ const validateAppointmentUpdate = (appointment) => {
     toothNumber: Joi.number().integer().allow(null),
     date: Joi.date(),
     slot: Joi.string(),
-    notes: Joi.string(),
+    notes: Joi.string().allow(""),
     status: Joi.string().valid("pending", "confirmed", "completed", "cancelled"),
   }).min(1);
 

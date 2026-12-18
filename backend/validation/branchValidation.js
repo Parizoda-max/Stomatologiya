@@ -9,8 +9,8 @@ const validateBranch = (branch) => {
     addressUz: Joi.string().required(),
     addressRu: Joi.string().required(),
     addressEn: Joi.string().required(),
-    hours: Joi.string(),
-    phone: Joi.string(),
+    hours: Joi.string().allow("", null),
+    phone: Joi.string().allow("", null),
     is247: Joi.boolean(),
     equipment: Joi.array().items(Joi.string()),
   });
@@ -27,8 +27,8 @@ const validateBranchUpdate = (branch) => {
     addressUz: Joi.string(),
     addressRu: Joi.string(),
     addressEn: Joi.string(),
-    hours: Joi.string(),
-    phone: Joi.string(),
+    hours: Joi.string().allow("", null),
+    phone: Joi.string().allow("", null),
     is247: Joi.boolean(),
     equipment: Joi.array().items(Joi.string()),
   }).min(1);

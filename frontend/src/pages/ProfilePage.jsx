@@ -1,6 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BRANCHES, INITIAL_DOCTORS } from "../data/clinicData";
 import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../context/I18nContext";
 import { clinicApi } from "../services/clinicApi";
@@ -28,13 +27,34 @@ export default function ProfilePage() {
     confirmNewPassword: "",
   });
 
-  const [appointments, setAppointments] = useState(() =>
-    clinicApi.getAppointments().filter((a) => a.userId === user?._id)
-  );
+  const [appointments, setAppointments] = useState([]);
+  const [branches, setBranches] = useState([]);
+  const [doctors, setDoctors] = useState([]);
   const [profileMsg, setProfileMsg] = useState("");
   const [profileErr, setProfileErr] = useState("");
   const [passMsg, setPassMsg] = useState("");
   const [passErr, setPassErr] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      clinicApi.getAppointments({ userId: user?._id }),
+      clinicApi.getBranches(),
+      clinicApi.getDoctors(),
+    ])
+      .then(([appointmentResult, branchResult, doctorResult]) => {
+        if (!active) return;
+        setAppointments(appointmentResult);
+        setBranches(branchResult);
+        setDoctors(doctorResult);
+      })
+      .catch((error) => {
+        if (active) setProfileErr(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?._id]);
 
   if (!user) return null;
 
@@ -122,7 +142,7 @@ export default function ProfilePage() {
       return;
     }
     setProfileMsg("");
-    setAppointments(result.appointments.filter((a) => a.userId === user._id));
+    setAppointments(result.appointments.filter((a) => String(a.userId) === String(user._id)));
   };
 
   const handleSignOut = async () => {
@@ -334,8 +354,8 @@ export default function ProfilePage() {
               ) : (
                 <div style={{ display: "grid", gap: "10px" }}>
                   {appointments.map((apt) => {
-                    const branch = BRANCHES.find((b) => b.id === apt.branchId);
-                    const doctor = INITIAL_DOCTORS.find((d) => d.id === apt.doctorId);
+                    const branch = branches.find((b) => b.id === apt.branchId);
+                    const doctor = doctors.find((d) => d.id === apt.doctorId);
                     return (
                       <div
                         key={apt.id}

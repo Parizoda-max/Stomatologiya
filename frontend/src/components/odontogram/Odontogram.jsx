@@ -26,7 +26,8 @@ function ToothIcon({ isUpper }) {
 export default function Odontogram({ selectedTooth, onSelectTooth, services, onBookTooth }) {
   const { lang, t } = useI18n();
   const meta = getToothMeta(selectedTooth);
-  const recommended = services.filter((s) => meta.serviceIds.includes(s.id));
+  const matchingServices = services.filter((s) => meta.serviceIds.includes(s.id));
+  const recommended = matchingServices.length ? matchingServices : services.slice(0, 3);
 
   return (
     <div className="odonto-shell">

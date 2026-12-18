@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { BRANCHES } from "../../data/clinicData";
 import { useI18n } from "../../context/I18nContext";
+import { clinicApi } from "../../services/clinicApi";
 import { isValidPhone } from "../../utils/validators";
 
 export default function SosModal({ onClose }) {
@@ -9,6 +9,8 @@ export default function SosModal({ onClose }) {
   const [symptom, setSymptom] = useState(0);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
+  const [branches, setBranches] = useState([]);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     const onKey = (e) => {
@@ -18,7 +20,21 @@ export default function SosModal({ onClose }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const dutyBranches = BRANCHES.filter((b) => b.is247);
+  useEffect(() => {
+    let active = true;
+    clinicApi.getBranches()
+      .then((result) => {
+        if (active) setBranches(result);
+      })
+      .catch((loadErr) => {
+        if (active) setLoadError(loadErr.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const dutyBranches = branches.filter((b) => b.is247);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -48,6 +64,7 @@ export default function SosModal({ onClose }) {
         </p>
 
         <div style={{ display: "grid", gap: "8px", marginBottom: "16px" }}>
+          {loadError && <div className="alert alert-error" role="alert">{loadError}</div>}
           {dutyBranches.map((b) => (
             <div
               key={b.id}
@@ -66,9 +83,11 @@ export default function SosModal({ onClose }) {
                 <div style={{ fontWeight: 700, fontSize: "0.9rem" }}>{b.name[lang]}</div>
                 <div style={{ fontSize: "0.8rem", color: "var(--text-secondary)" }}>{b.address[lang]}</div>
               </div>
-              <a href={`tel:${b.phone.replace(/\s+/g, "")}`} className="btn btn-danger btn-sm">
-                {b.phone}
-              </a>
+              {b.phone && (
+                <a href={`tel:${String(b.phone).replace(/\s+/g, "")}`} className="btn btn-danger btn-sm">
+                  {b.phone}
+                </a>
+              )}
             </div>
           ))}
         </div>
