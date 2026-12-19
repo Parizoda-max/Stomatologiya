@@ -10,17 +10,23 @@ export default function DoctorsPage({ onOpenBooking }) {
   const [today] = useState(getTodayIso);
   const [branches, setBranches] = useState([]);
   const [doctors, setDoctors] = useState([]);
-  const [appointments, setAppointments] = useState([]);
+  const [bookedSlotsByDoctor, setBookedSlotsByDoctor] = useState({});
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     let active = true;
-    Promise.all([clinicApi.getBranches(), clinicApi.getDoctors(), clinicApi.getAppointments()])
-      .then(([branchResult, doctorResult, appointmentResult]) => {
+    Promise.all([clinicApi.getBranches(), clinicApi.getDoctors()])
+      .then(async ([branchResult, doctorResult]) => {
+        const slotEntries = await Promise.all(
+          doctorResult.map(async (doctor) => [
+            doctor.id,
+            await clinicApi.getBookedSlots(doctor.id, today),
+          ])
+        );
         if (!active) return;
         setBranches(branchResult);
         setDoctors(doctorResult);
-        setAppointments(appointmentResult);
+        setBookedSlotsByDoctor(Object.fromEntries(slotEntries));
       })
       .catch((error) => {
         if (active) setLoadError(error.message);
@@ -28,7 +34,7 @@ export default function DoctorsPage({ onOpenBooking }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [today]);
 
   const filtered = doctors.filter((doc) => {
     const okBranch = branchId === "all" || doc.branchId === branchId;
@@ -81,9 +87,7 @@ export default function DoctorsPage({ onOpenBooking }) {
           <div className="grid-2">
             {filtered.map((doc) => {
               const branch = branches.find((b) => b.id === doc.branchId);
-              const takenToday = appointments
-                .filter((a) => a.status !== "cancelled" && a.doctorId === doc.id && a.date === today)
-                .map((a) => a.slot);
+              const takenToday = bookedSlotsByDoctor[doc.id] || [];
 
               return (
                 <article key={doc.id} className="card card-interactive" style={{ display: "grid", gap: "12px" }}>

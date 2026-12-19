@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const userController = require("../controllers/userController");
+const { authenticateToken, authorizeRoles, authorizeSelfOrRoles } = require("../middleware/auth");
 
 /**
  * @swagger
@@ -58,7 +59,7 @@ const userController = require("../controllers/userController");
  *       500:
  *         description: Server error
  */
-router.post("/users", userController.createUser);
+router.post("/users", authenticateToken, authorizeRoles("super_admin"), userController.createUser);
 
 /**
  * @swagger
@@ -72,7 +73,7 @@ router.post("/users", userController.createUser);
  *       500:
  *         description: Server error
  */
-router.get("/users", userController.getUser);
+router.get("/users", authenticateToken, authorizeRoles("super_admin"), userController.getUser);
 
 /**
  * @swagger
@@ -95,7 +96,7 @@ router.get("/users", userController.getUser);
  *       500:
  *         description: Server error
  */
-router.get("/users/search", userController.searchUser);
+router.get("/users/search", authenticateToken, authorizeRoles("super_admin"), userController.searchUser);
 
 /**
  * @swagger
@@ -118,7 +119,12 @@ router.get("/users/search", userController.searchUser);
  *       500:
  *         description: Server error
  */
-router.get("/users/:id", userController.getUserById);
+router.get(
+  "/users/:id",
+  authenticateToken,
+  authorizeSelfOrRoles("id", "super_admin"),
+  userController.getUserById,
+);
 
 /**
  * @swagger
@@ -175,7 +181,12 @@ router.get("/users/:id", userController.getUserById);
  *       500:
  *         description: Server error
  */
-router.put("/users/:id", userController.updateUser);
+router.put(
+  "/users/:id",
+  authenticateToken,
+  authorizeSelfOrRoles("id", "super_admin"),
+  userController.updateUser,
+);
 
 /**
  * @swagger
@@ -198,6 +209,6 @@ router.put("/users/:id", userController.updateUser);
  *       500:
  *         description: Server error
  */
-router.delete("/users/:id", userController.deleteUser);
+router.delete("/users/:id", authenticateToken, authorizeRoles("super_admin"), userController.deleteUser);
 
 module.exports = router;

@@ -1,5 +1,6 @@
 const express = require("express");
 const controller = require("../controllers/auditController");
+const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -39,7 +40,7 @@ const router = express.Router();
  *       400:
  *         description: Invalid input or actorId
  */
-router.post("/audit", controller.createAuditLog);
+router.post("/audit", authenticateToken, authorizeRoles("super_admin"), controller.createAuditLog);
 
 /**
  * @swagger
@@ -66,7 +67,7 @@ router.post("/audit", controller.createAuditLog);
  *       200:
  *         description: Audit event list, newest first
  */
-router.get("/audit", controller.getAuditLogs);
+router.get("/audit", authenticateToken, authorizeRoles("super_admin"), controller.getAuditLogs);
 
 /**
  * @swagger
@@ -86,7 +87,7 @@ router.get("/audit", controller.getAuditLogs);
  *       400:
  *         description: Search query is required
  */
-router.get("/audit/search", controller.searchAuditLogs);
+router.get("/audit/search", authenticateToken, authorizeRoles("super_admin"), controller.searchAuditLogs);
 
 /**
  * @swagger
@@ -106,6 +107,6 @@ router.get("/audit/search", controller.searchAuditLogs);
  *       404:
  *         description: Audit event not found
  */
-router.get("/audit/:id", controller.getAuditLogById);
+router.get("/audit/:id", authenticateToken, authorizeRoles("super_admin"), controller.getAuditLogById);
 
 module.exports = router;

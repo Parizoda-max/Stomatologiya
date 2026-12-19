@@ -3,16 +3,16 @@ const { AuditLog, User } = require("../model");
 const { validateAuditLog } = require("../validation/auditValidation");
 
 exports.createAuditLog = async (req, res) => {
-  const { error } = validateAuditLog(req.body);
+  const auditData = {
+    ...req.body,
+    actorId: req.user.id,
+    actor: req.user.username,
+  };
+  const { error } = validateAuditLog(auditData);
   if (error) return res.status(400).send(error.details[0].message);
 
   try {
-    if (req.body.actorId) {
-      const user = await User.findByPk(req.body.actorId);
-      if (!user) return res.status(404).send("User not found");
-    }
-
-    const auditLog = await AuditLog.create(req.body);
+    const auditLog = await AuditLog.create(auditData);
     res.status(201).send(auditLog);
   } catch (error) {
     res.status(500).send(error.message);

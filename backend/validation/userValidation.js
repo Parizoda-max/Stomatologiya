@@ -22,6 +22,7 @@ const validateUserUpdate = (user) => {
   const schema = Joi.object({
     username: Joi.string().min(3).max(50),
     password: Joi.string().min(6),
+    currentPassword: Joi.string().min(1).max(128),
     firstname: Joi.string(),
     lastname: Joi.string(),
     birthday: Joi.date().allow(null),

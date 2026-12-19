@@ -1,4 +1,4 @@
-const { Branch, Doctor, User } = require("../model");
+const { Branch } = require("../model");
 const {
   validateBranch,
   validateBranchUpdate,
@@ -19,15 +19,7 @@ exports.createBranch = async (req, res) => {
 
 exports.getBranch = async (req, res) => {
   try {
-    const branches = await Branch.findAll({
-      include: [
-        {
-          model: Doctor,
-          as: "doctors",
-          include: [{ model: User, as: "user", attributes: { exclude: ["passwordHash"] } }],
-        },
-      ],
-    });
+    const branches = await Branch.findAll();
     res.status(200).send(branches);
   } catch (error) {
     res.status(500).send(error.message);
@@ -36,15 +28,7 @@ exports.getBranch = async (req, res) => {
 
 exports.getBranchById = async (req, res) => {
   try {
-    const branch = await Branch.findByPk(req.params.id, {
-      include: [
-        {
-          model: Doctor,
-          as: "doctors",
-          include: [{ model: User, as: "user", attributes: { exclude: ["passwordHash"] } }],
-        },
-      ],
-    });
+    const branch = await Branch.findByPk(req.params.id);
     if (!branch) return res.status(404).send("Branch not found");
     res.status(200).send(branch);
   } catch (error) {

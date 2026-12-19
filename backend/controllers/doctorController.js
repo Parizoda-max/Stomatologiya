@@ -22,7 +22,7 @@ exports.createDoctor = async (req, res) => {
         {
           model: User,
           as: "user",
-          attributes: { exclude: ["passwordHash"] },
+          attributes: ["id", "username", "firstname", "lastname"],
         },
       ],
     });
@@ -38,7 +38,7 @@ exports.getDoctor = async (req, res) => {
       include: [{
         model: User,
         as: "user",
-        attributes: { exclude: ["passwordHash"] },
+        attributes: ["id", "username", "firstname", "lastname"],
       }],
     });
     res.status(200).send(doctors);
@@ -53,7 +53,7 @@ exports.getDoctorById = async (req, res) => {
       include: [{
         model: User,
         as: "user",
-        attributes: { exclude: ["passwordHash"] },
+        attributes: ["id", "username", "firstname", "lastname"],
       }],
     });
     if (!doctor) return res.status(404).send("Doctor not found");
@@ -76,7 +76,7 @@ exports.updateDoctor = async (req, res) => {
       include: [{
         model: User,
         as: "user",
-        attributes: { exclude: ["passwordHash"] },
+        attributes: ["id", "username", "firstname", "lastname"],
       }],
     });
     res.status(200).send(updatedDoctor);
@@ -118,7 +118,7 @@ exports.searchDoctor = async (req, res) => {
       include: [{
         model: User,
         as: "user",
-        attributes: { exclude: ["passwordHash"] },
+        attributes: ["id", "username", "firstname", "lastname"],
       }],
     });
 

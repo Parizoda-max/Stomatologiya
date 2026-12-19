@@ -1,5 +1,6 @@
 const express = require("express");
 const controller = require("../controllers/serviceController");
+const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -60,7 +61,7 @@ const router = express.Router();
  *       400:
  *         description: Invalid input or unknown branch ID
  */
-router.post("/services", controller.createService);
+router.post("/services", authenticateToken, authorizeRoles("admin", "super_admin"), controller.createService);
 
 /**
  * @swagger
@@ -171,7 +172,7 @@ router.get("/services/:id", controller.getServiceById);
  *       404:
  *         description: Service not found
  */
-router.put("/services/:id", controller.updateService);
+router.put("/services/:id", authenticateToken, authorizeRoles("admin", "super_admin"), controller.updateService);
 
 /**
  * @swagger
@@ -193,6 +194,6 @@ router.put("/services/:id", controller.updateService);
  *       409:
  *         description: Service is referenced by appointments
  */
-router.delete("/services/:id", controller.deleteService);
+router.delete("/services/:id", authenticateToken, authorizeRoles("admin", "super_admin"), controller.deleteService);
 
 module.exports = router;

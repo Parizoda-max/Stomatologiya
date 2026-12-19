@@ -13,7 +13,7 @@ export default function BookingModal({ onClose, initialContext }) {
   const [services, setServices] = useState([]);
   const [branches, setBranches] = useState([]);
   const [doctors, setDoctors] = useState([]);
-  const [appointments, setAppointments] = useState([]);
+  const [bookedSlots, setBookedSlots] = useState([]);
   const [servicesError, setServicesError] = useState("");
   const [today] = useState(getTodayIso);
 
@@ -74,9 +74,9 @@ export default function BookingModal({ onClose, initialContext }) {
   useEffect(() => {
     if (!doctorId || !date) return undefined;
     let active = true;
-    clinicApi.getAppointments({ doctorId, date })
+    clinicApi.getBookedSlots(doctorId, date)
       .then((result) => {
-        if (active) setAppointments(result);
+        if (active) setBookedSlots(result);
       })
       .catch((loadError) => {
         if (active) setError(loadError.message);
@@ -89,10 +89,6 @@ export default function BookingModal({ onClose, initialContext }) {
   const branchDoctors = doctors.filter((d) => d.branchId === branchId);
   const activeDoctor = branchDoctors.find((d) => d.id === doctorId) || branchDoctors[0] || null;
   const branchServices = services.filter((service) => service.branches.includes(branchId));
-  const bookedSlots = appointments
-    .filter((a) => a.status !== "cancelled" && a.doctorId === activeDoctor?.id && a.date === date)
-    .map((a) => a.slot);
-
   const handleConfirm = async (e) => {
     e.preventDefault();
     setError("");

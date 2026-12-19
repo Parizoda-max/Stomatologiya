@@ -2,6 +2,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { User, AuditLog } = require("../model");
 const { UniqueConstraintError, ValidationError } = require("sequelize");
+const { getJwtSecret } = require("../config/security");
 const {
   validateLogin,
   validateRegister,
@@ -27,7 +28,7 @@ exports.login = async (req, res) => {
 
     const token = jwt.sign(
       { id: user.id, username: user.username, role: user.role },
-      process.env.JWT_SECRET || "change-this-secret",
+      getJwtSecret(),
       { expiresIn: "7d" }
     );
     res.send({ success: true, token, user: safeUser(user) });

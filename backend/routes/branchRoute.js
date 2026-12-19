@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const branchController = require("../controllers/branchController");
+const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 
 /**
  * @swagger
@@ -55,7 +56,7 @@ const branchController = require("../controllers/branchController");
  *       500:
  *         description: Server error
  */
-router.post("/branches", branchController.createBranch);
+router.post("/branches", authenticateToken, authorizeRoles("admin", "super_admin"), branchController.createBranch);
 
 /**
  * @swagger
@@ -171,7 +172,7 @@ router.get("/branches/:id", branchController.getBranchById);
  *       500:
  *         description: Server error
  */
-router.put("/branches/:id", branchController.updateBranch);
+router.put("/branches/:id", authenticateToken, authorizeRoles("admin", "super_admin"), branchController.updateBranch);
 
 /**
  * @swagger
@@ -194,6 +195,6 @@ router.put("/branches/:id", branchController.updateBranch);
  *       500:
  *         description: Server error
  */
-router.delete("/branches/:id", branchController.deleteBranch);
+router.delete("/branches/:id", authenticateToken, authorizeRoles("admin", "super_admin"), branchController.deleteBranch);
 
 module.exports = router;

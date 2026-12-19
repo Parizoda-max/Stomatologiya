@@ -1,5 +1,10 @@
 const express = require("express");
 const controller = require("../controllers/appointmentController");
+const {
+  authenticateToken,
+  optionalAuthentication,
+  authorizeRoles,
+} = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -56,7 +61,9 @@ const router = express.Router();
  *       409:
  *         description: Doctor's slot is already booked
  */
-router.post("/appointments", controller.createAppointment);
+router.post("/appointments", optionalAuthentication, controller.createAppointment);
+
+router.get("/appointments/availability", controller.getBookedSlots);
 
 /**
  * @swagger
@@ -82,7 +89,7 @@ router.post("/appointments", controller.createAppointment);
  *       200:
  *         description: Appointment list
  */
-router.get("/appointments", controller.getAppointments);
+router.get("/appointments", authenticateToken, controller.getAppointments);
 
 /**
  * @swagger
@@ -102,7 +109,7 @@ router.get("/appointments", controller.getAppointments);
  *       404:
  *         description: Appointment not found
  */
-router.get("/appointments/:id", controller.getAppointmentById);
+router.get("/appointments/:id", authenticateToken, controller.getAppointmentById);
 
 /**
  * @swagger
@@ -159,7 +166,12 @@ router.get("/appointments/:id", controller.getAppointmentById);
  *       409:
  *         description: Doctor's slot is already booked
  */
-router.put("/appointments/:id", controller.updateAppointment);
+router.put(
+  "/appointments/:id",
+  authenticateToken,
+  authorizeRoles("admin", "super_admin"),
+  controller.updateAppointment,
+);
 
 /**
  * @swagger
@@ -192,7 +204,7 @@ router.put("/appointments/:id", controller.updateAppointment);
  *       404:
  *         description: Appointment not found
  */
-router.patch("/appointments/:id/status", controller.updateAppointmentStatus);
+router.patch("/appointments/:id/status", authenticateToken, controller.updateAppointmentStatus);
 
 /**
  * @swagger
@@ -212,7 +224,7 @@ router.patch("/appointments/:id/status", controller.updateAppointmentStatus);
  *       404:
  *         description: Appointment not found
  */
-router.patch("/appointments/:id/cancel", controller.cancelAppointment);
+router.patch("/appointments/:id/cancel", authenticateToken, controller.cancelAppointment);
 
 /**
  * @swagger
@@ -232,6 +244,11 @@ router.patch("/appointments/:id/cancel", controller.cancelAppointment);
  *       404:
  *         description: Appointment not found
  */
-router.delete("/appointments/:id", controller.deleteAppointment);
+router.delete(
+  "/appointments/:id",
+  authenticateToken,
+  authorizeRoles("admin", "super_admin"),
+  controller.deleteAppointment,
+);
 
 module.exports = router;

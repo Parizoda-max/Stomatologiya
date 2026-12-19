@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const doctorController = require("../controllers/doctorController");
+const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 
 /**
  * @swagger
@@ -55,7 +56,7 @@ const doctorController = require("../controllers/doctorController");
  *       500:
  *         description: Server error
  */
-router.post("/doctors", doctorController.createDoctor);
+router.post("/doctors", authenticateToken, authorizeRoles("admin", "super_admin"), doctorController.createDoctor);
 
 /**
  * @swagger
@@ -171,7 +172,7 @@ router.get("/doctors/:id", doctorController.getDoctorById);
  *       500:
  *         description: Server error
  */
-router.put("/doctors/:id", doctorController.updateDoctor);
+router.put("/doctors/:id", authenticateToken, authorizeRoles("admin", "super_admin"), doctorController.updateDoctor);
 
 /**
  * @swagger
@@ -194,6 +195,6 @@ router.put("/doctors/:id", doctorController.updateDoctor);
  *       500:
  *         description: Server error
  */
-router.delete("/doctors/:id", doctorController.deleteDoctor);
+router.delete("/doctors/:id", authenticateToken, authorizeRoles("admin", "super_admin"), doctorController.deleteDoctor);
 
 module.exports = router;

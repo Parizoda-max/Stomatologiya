@@ -72,7 +72,18 @@ exports.updateUser = async (req, res) => {
     const user = await User.findByPk(req.params.id);
     if (!user) return res.status(404).send("User not found");
 
-    const { password, ...data } = req.body;
+    const isSelf = String(user.id) === String(req.user.id);
+    if (isSelf && ("role" in req.body || "isBlocked" in req.body)) {
+      return res.status(403).send("You cannot change your own role or block status");
+    }
+
+    const { password, currentPassword, ...data } = req.body;
+    if (isSelf && password && !currentPassword) {
+      return res.status(400).send("Current password is required to change your password");
+    }
+    if (currentPassword && !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      return res.status(400).send("Current password is invalid");
+    }
     if (password) data.passwordHash = await bcrypt.hash(password, 10);
 
     await user.update(data);
@@ -88,6 +99,9 @@ exports.deleteUser = async (req, res) => {
   try {
     const user = await User.findByPk(req.params.id);
     if (!user) return res.status(404).send("User not found");
+    if (String(user.id) === String(req.user.id)) {
+      return res.status(403).send("You cannot delete your own account");
+    }
 
     const userData = user.toJSON();
     delete userData.passwordHash;

@@ -1,11 +1,26 @@
 const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:3333/api").replace(/\/$/, "");
-const SESSION_KEY = "smilenetwork_v1_session";
+const SESSION_KEY = "smilenetwork_v2_session";
+const LEGACY_SESSION_KEY = "smilenetwork_v1_session";
+
+function getStoredToken() {
+  try {
+    localStorage.removeItem(LEGACY_SESSION_KEY);
+    sessionStorage.removeItem(LEGACY_SESSION_KEY);
+    const saved = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
+    const token = saved ? JSON.parse(saved)?.token : null;
+    return token?.split(".").length === 3 ? token : null;
+  } catch {
+    return null;
+  }
+}
 
 async function requestApi(path, options = {}) {
+  const token = getStoredToken();
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
   });
@@ -222,21 +237,10 @@ export const clinicApi = {
 
   async updateUser(id, updates) {
     const payload = { ...updates };
-    delete payload.currentPassword;
     for (const field of ["birthday", "gender", "address", "phone", "avatar"]) {
       if (payload[field] === "") payload[field] = null;
     }
     if (typeof payload.username === "string") payload.username = payload.username.trim();
-    if (updates.currentPassword) {
-      const session = clinicApi.getSessionAny();
-      const verification = await clinicApi.postLogin({
-        username: session?.user?.username || "",
-        password: updates.currentPassword,
-      });
-      if (!verification.success) {
-        return { success: false, status: verification.status, message: verification.message };
-      }
-    }
     try {
       const result = await requestApi(`/users/${id}`, {
         method: "PUT",
@@ -349,6 +353,12 @@ export const clinicApi = {
     return appointments.map(mapAppointment);
   },
 
+  async getBookedSlots(doctorId, date) {
+    return requestApi(
+      `/appointments/availability?doctorId=${encodeURIComponent(doctorId)}&date=${encodeURIComponent(date)}`
+    );
+  },
+
   async getAppointment(id) {
     return mapAppointment(await requestApi(`/appointments/${id}`));
   },
@@ -448,6 +458,8 @@ export const clinicApi = {
 
   getSessionAny() {
     try {
+      localStorage.removeItem(LEGACY_SESSION_KEY);
+      sessionStorage.removeItem(LEGACY_SESSION_KEY);
       const saved = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
       const session = saved ? JSON.parse(saved) : null;
       if (session?.token?.split(".").length === 3) return session;

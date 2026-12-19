@@ -4,6 +4,7 @@ const path = require("path");
 dotenv.config({ path: path.join(__dirname, ".env") });
 
 const cors = require("cors");
+const { getAllowedOrigins, getJwtSecret } = require("./config/security");
 const { sequelize } = require("./model");
 const userRouter = require("./routes/userRoute");
 const branchRoutes = require("./routes/branchRoute");
@@ -16,12 +17,17 @@ const auditRoutes = require("./routes/auditRoute");
 const { setupSwagger } = require("./swagger/swagger");
 
 const app = express();
+const allowedOrigins = getAllowedOrigins();
+getJwtSecret();
 
 // Middleware
 app.use(express.json());
 app.use(
   cors({
-    origin: "*",
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+      return callback(new Error("Origin is not allowed by CORS"));
+    },
   }),
 );
 
@@ -37,6 +43,13 @@ app.use("/api", auditRoutes);
 
 // Swagger
 setupSwagger(app);
+
+app.use((error, req, res, next) => {
+  if (error.message === "Origin is not allowed by CORS") {
+    return res.status(403).send(error.message);
+  }
+  return next(error);
+});
 
 const PORT = process.env.PORT || 3333;
 

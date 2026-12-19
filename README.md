@@ -1,6 +1,6 @@
 # Stomatologiya
 
-Stomatologiya klinikasi uchun backend (REST API). Loyiha foydalanuvchilar, filiallar, shifokorlar, xizmatlar va qabullarni (appointment) boshqarish imkonini beradi. Barcha amallar audit logda saqlanadi.
+Stomatologiya klinikasi uchun frontend va backend (REST API). Loyiha foydalanuvchilar, filiallar, shifokorlar, xizmatlar va qabullarni (appointment) boshqarish imkonini beradi. Muhim amallar uchun audit log mavjud.
 
 ## Imkoniyatlar
 
@@ -113,10 +113,18 @@ DB_NAME=stomatologiya
 DB_USER=postgres
 DB_PASSWORD=sizning_parolingiz
 
-JWT_SECRET=uzun_va_tasodifiy_maxfiy_kalit
+JWT_SECRET=kamida_32_belgili_tasodifiy_maxfiy_kalit
+FRONTEND_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 ```
 
 > **Muhim:** `.env` faylini hech qachon GitHub'ga yuklamang. U `.gitignore` ichida bo'lishi shart.
+> `JWT_SECRET` uchun tasodifiy, kamida 32 belgili qiymat ishlating. Production'da `FRONTEND_ORIGINS` ga frontendning aniq HTTPS originlarini yozing; `*` qabul qilinmaydi.
+
+Frontend production build uchun `frontend/.env` faylida API manzilini belgilang:
+
+```env
+VITE_API_URL=https://api.example.com/api
+```
 
 ## API hujjatlari
 
@@ -135,7 +143,9 @@ Asosiy yo'nalishlar:
 | `/api/doctors` | Shifokorlar |
 | `/api/services` | Xizmatlar |
 | `/api/appointments` | Qabullar |
-| `/api/audit-logs` | Audit loglar (faqat admin uchun o'qish) |
+| `/api/audit` | Audit loglar |
+
+Filial, shifokor va xizmatlarni `GET` orqali ommaviy o'qish mumkin. Boshqa boshqaruv endpointlari JWT Bearer token talab qiladi. Foydalanuvchilar va audit boshqaruvi faqat `super_admin` uchun; filial/xizmat/shifokor boshqaruvi `admin` yoki `super_admin` uchun. Bemor faqat o'z qabullarini ko'radi va bekor qiladi; bron vaqtlarining bandligi PII'siz ommaviy endpoint orqali tekshiriladi.
 
 ### Ma'lumot yaratish tartibi
 
@@ -236,8 +246,10 @@ Bog'lanishlar tufayli yozuvlarni quyidagi tartibda yarating:
 ## Xavfsizlik
 
 - Parollar bazada faqat xeshlangan holatda saqlanadi.
-- `role` va `isBlocked` kabi maydonlarni faqat admin o'zgartira oladi.
-- Audit loglarni server o'zi avtomatik yozadi, tashqaridan yaratib bo'lmaydi.
+- Maxfiy endpointlar JWT va rol bo'yicha tekshiriladi; foydalanuvchi/blok holati har so'rovda bazadan tekshiriladi.
+- Foydalanuvchi o'z profilini tahrirlashi mumkin, lekin o'z roli yoki blok holatini o'zgartira olmaydi.
+- CORS faqat `FRONTEND_ORIGINS` da ko'rsatilgan originlarga ruxsat beradi.
+- Audit yozuvini yaratish va o'qish `super_admin` bilan cheklangan.
 - `.env` fayli va maxfiy kalitlar repozitoriyga yuklanmaydi.
 
 ## Ko'p uchraydigan muammolar
